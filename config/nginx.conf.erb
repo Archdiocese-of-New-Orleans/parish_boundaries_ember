@@ -63,6 +63,13 @@ http {
       add_header Cache-Control "no-cache";
     }
 
+    # Map boundary files (GeoJSON) live at the site root and are not fingerprinted,
+    # so browsers must revalidate them. Unchanged files return a small 304.
+    location ~ ^/[^/]+\.json$ {
+      try_files $uri =404;
+      add_header Cache-Control "no-cache";
+    }
+
     # All other paths fall back to the SPA shell (client-side routing).
     location / {
       try_files $uri /index.html;

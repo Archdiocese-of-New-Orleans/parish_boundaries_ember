@@ -2,54 +2,81 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
-import { task } from 'ember-concurrency';
-import { debounce } from '@ember/runloop';
+import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
-import { on } from "@ember/modifier";
+import { on } from '@ember/modifier';
 
 export default class ParishBoundariesComponent extends Component {
+  <template>
+    <h1>
+      Find your Parish
+    </h1>
+    <input
+      aria-label="Address or place"
+      placeholder="Enter an address or place"
+      autocomplete
+      class="large"
+      {{on "input" this.addressChanged}}
+      {{on "keydown" this.searchOnEnter}}
+    />
+    <button type="button" class="large" {{on "click" this.geoCodeAddress}}>
+      Search
+    </button>{{this.statusMessage}}<br />
+    <br />
+    <input
+      type="checkbox"
+      id="parishes"
+      name="parishes"
+      checked={{this.isParishesChecked}}
+      class="checkbox"
+      {{on "change" this.parishesSelected}}
+    />
+    <label for="parishes">
+      Parishes
+    </label>
+    <input
+      type="checkbox"
+      id="offices"
+      name="offices"
+      checked={{this.isOfficesChecked}}
+      class="checkbox"
+      {{on "change" this.officesSelected}}
+    />
+    <label for="offices">
+      Offices
+    </label>
+    <input
+      type="checkbox"
+      id="schools"
+      name="schools"
+      checked={{this.isSchoolsChecked}}
+      class="checkbox"
+      {{on "change" this.schoolsSelected}}
+    />
+    <label for="schools">
+      Schools
+    </label>
+    <br />
+    <br />
+    <button type="button" class="link" {{on "click" this.toggle}}>
+      <span>
+        Toggle
+      </span>
 
-<template><h1>
-  Find your Parish
-</h1>
-<input placeholder="Enter an address or place" autocomplete class="large" {{on "keyup" this.addressChanged}} {{on "enter" this.geoCodeAddress}} />
-<button class="large" {{on "click" this.geoCodeAddress}}>
-  Search
-</button>{{this.statusMessage}}<br />
-<br />
-<input type="checkbox" id="parishes" name="parishes" checked={{this.isParishesChecked}} class="checkbox" {{on "change" this.parishesSelected}} />
-<label for="parishes">
-  Parishes
-</label>
-<input type="checkbox" id="offices" name="offices" checked={{this.isOfficesChecked}} class="checkbox" {{on "change" this.officesSelected}} />
-<label for="offices">
-  Offices
-</label>
-<input type="checkbox" id="schools" name="schools" checked={{this.isSchoolsChecked}} class="checkbox" {{on "change" this.schoolsSelected}} />
-<label for="schools">
-  Schools
-</label>
-<br />
-<br />
-<button class="link" {{on "click" this.toggle}}>
-  <span>
-    Toggle
-  </span>
+      {{#if this.boundaries}}
+        <span>
+          Deaneries
+        </span>
+      {{else}}
+        <span>
+          Parish Boundaries
+        </span>
+      {{/if}}
+    </button>
 
-  {{#if this.boundaries}}
-    <span>
-      Deaneries
-    </span>
-  {{else}}
-    <span>
-      Parish Boundaries
-    </span>
-  {{/if}}
-</button>
-
-<div class="parish-map" {{this.mapModifier}}></div>
-</template>
+    <div class="parish-map" {{this.mapModifier}}></div>
+  </template>
   @service store;
   @service googleMaps;
 
@@ -86,9 +113,7 @@ export default class ParishBoundariesComponent extends Component {
     this.geocoder = new google.maps.Geocoder();
     this.infoWindow = new google.maps.InfoWindow();
 
-    this.map.addListener('bounds_changed', () =>
-      debounce(this, this.calcDistance, 1000),
-    );
+    this.map.addListener('bounds_changed', () => this.boundsChanged.perform());
 
     this.geoLocate();
     this.setupDataLayers();
@@ -96,7 +121,7 @@ export default class ParishBoundariesComponent extends Component {
 
   setupDataLayers() {
     this.parishBoundariesLayer = new google.maps.Data({ map: this.map });
-    this.parishBoundariesLayer.loadGeoJson('/parish_boundaries04212026-2.json');
+    this.parishBoundariesLayer.loadGeoJson('/parish_boundaries12232026.json');
     this.parishBoundariesLayer.setStyle((feature) => ({
       fillColor: feature.getProperty('fill'),
       fillOpacity: feature.getProperty('fill-opacity'),
@@ -149,7 +174,9 @@ export default class ParishBoundariesComponent extends Component {
         </div>
       `);
       this.infoWindow.open(this.map, marker);
-      setTimeout(() => { this._markerClicked = false; }, 0);
+      setTimeout(() => {
+        this._markerClicked = false;
+      }, 0);
     });
 
     this.markers.set(location.id, marker);
@@ -200,6 +227,12 @@ export default class ParishBoundariesComponent extends Component {
     if (this.isOfficesChecked) types.push('office');
     return types;
   }
+
+  // Waits for the map to settle before searching the new area.
+  boundsChanged = task({ restartable: true }, async () => {
+    await timeout(1000);
+    this.calcDistance();
+  });
 
   fetchLocations = task({ restartable: true }, async () => {
     const types = this.typesSelected;
@@ -255,6 +288,11 @@ export default class ParishBoundariesComponent extends Component {
   @action
   addressChanged(e) {
     this.address = e.target.value;
+  }
+
+  @action
+  searchOnEnter(e) {
+    if (e.key === 'Enter') this.geoCodeAddress();
   }
 
   @action

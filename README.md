@@ -30,6 +30,8 @@ Make use of the many generators for code, try `ember help generate` for more det
 
 ### Running Tests
 
+The test runner needs Node 20.19+, 22.12+ or 24+ (for example, `nvm use 24`).
+
 - `npm run test`
 - `npm run test:ember -- --server`
 

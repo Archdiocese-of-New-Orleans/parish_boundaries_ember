@@ -27,6 +27,10 @@ const esmParserOptions = {
   ecmaVersion: 'latest',
   requireConfigFile: false,
   babelOptions: {
+    // Don't read the app's babel.config.mjs: ESLint can't load it synchronously,
+    // and its decorators plugin conflicts with the one below.
+    configFile: false,
+    babelrc: false,
     plugins: [
       ['@babel/plugin-proposal-decorators', { decoratorsBeforeExport: true }],
     ],
@@ -65,6 +69,7 @@ export default [
       parserOptions: esmParserOptions,
       globals: {
         ...globals.browser,
+        google: 'readonly',
       },
     },
   },
