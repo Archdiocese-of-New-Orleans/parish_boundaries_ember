@@ -86,7 +86,7 @@
     "vite": "^7.3.1"
   },
   "engines": {
-    "node": "22.9.0"
+    "node": "24.x"
   },
   "ember": {
     "edition": "octane"
