@@ -1,0 +1,103 @@
+import { module, test } from 'qunit';
+import {
+  findBoundary,
+  findChurch,
+} from 'parish-boundaries-ember/utils/parish-finder';
+
+function square(name, west, south, size = 1) {
+  const [east, north] = [west + size, south + size];
+  return {
+    properties: { name },
+    geometry: {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [west, south],
+          [east, south],
+          [east, north],
+          [west, north],
+          [west, south],
+        ],
+      ],
+    },
+  };
+}
+
+module('Unit | Utility | parish-finder', function () {
+  test('it finds the boundary around a position', function (assert) {
+    const west = square('West', -91, 30);
+    const east = square('East', -90, 30);
+
+    assert.strictEqual(
+      findBoundary([west, east], { lat: 30.5, lng: -89.5 }),
+      east,
+    );
+    assert.strictEqual(
+      findBoundary([west, east], { lat: 29.5, lng: -89.5 }),
+      undefined,
+    );
+  });
+
+  test('it handles separate areas and holes', function (assert) {
+    const [outer] = square('', -91, 30).geometry.coordinates;
+    const [hole] = square('', -90.6, 30.4, 0.2).geometry.coordinates;
+    const [island] = square('', -89, 30).geometry.coordinates;
+    const feature = {
+      properties: { name: 'Islands' },
+      geometry: {
+        type: 'MultiPolygon',
+        coordinates: [[outer, hole], [island]],
+      },
+    };
+    const has = (lat, lng) => Boolean(findBoundary([feature], { lat, lng }));
+
+    assert.true(has(30.1, -90.9));
+    assert.true(has(30.5, -88.5));
+    assert.false(has(30.5, -90.5), 'inside the hole');
+  });
+
+  test('it tells apart churches with the same name', function (assert) {
+    const kenner = { name: 'St. Rita - Kenner', lat: 30.5, lng: -90.5 };
+    const slidell = { name: 'St. Rita - Slidell', lat: 30.5, lng: -89.5 };
+
+    assert.strictEqual(
+      findChurch(square('St. Rita Parish', -90, 30), [kenner, slidell]),
+      slidell,
+    );
+  });
+
+  test('it matches names that are written differently', function (assert) {
+    for (const [boundary, church] of [
+      ['St. Peter and Paul Parish', 'Sts. Peter And Paul'],
+      ['Holy Rosary Parish', 'Our Lady of The Holy Rosary'],
+      ['Mary, Queen of Vietnam Parish', 'Mary Queen of Vietnam'],
+    ]) {
+      const record = { name: church, lat: 30.5, lng: -90.5 };
+      assert.strictEqual(
+        findChurch(square(boundary, -91, 30), [record]),
+        record,
+        church,
+      );
+    }
+  });
+
+  test('it prefers the exact name', function (assert) {
+    const claver = { name: 'St. Peter Claver', lat: 30.5, lng: -90.5 };
+    const peter = { name: 'St. Peter', lat: 30.6, lng: -90.5 };
+
+    assert.strictEqual(
+      findChurch(square('St. Peter Parish', -91, 30), [claver, peter]),
+      peter,
+    );
+  });
+
+  test('it does not guess', function (assert) {
+    const feature = square('St. Jude Parish', -91, 30);
+    const other = { name: 'St. Rita', lat: 30.5, lng: -90.5 };
+    const far = { name: 'St. Jude', lat: 32, lng: -90.5 };
+    const beside = { name: 'St. Jude', lat: 29.995, lng: -91 };
+
+    assert.strictEqual(findChurch(feature, [other, far]), undefined);
+    assert.strictEqual(findChurch(feature, [far, beside]), beside);
+  });
+});
