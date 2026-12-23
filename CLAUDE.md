@@ -48,6 +48,7 @@ For local development, the backend is expected at `localhost:3000`. `HOST` in `.
 ## Key Files
 
 - `app/components/parish-boundaries.gjs` — All component logic and template (map init, geocoding, filtering, data fetch, GeoJSON layers)
+- `app/components/address-search.gjs` — Address box with Google Places suggestions; falls back to plain search if they fail
 - `app/services/google-maps.js` — Loads the Maps JS API via `@googlemaps/js-api-loader`; caches the load promise
 - `app/templates/application.gjs` — Root layout (header, footer, `{{outlet}}`)
 - `app/models/location.js` — Location model with computed `icon`, `mapPinLetter`, and `iconImg`
