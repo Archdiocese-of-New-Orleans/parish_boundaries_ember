@@ -7,6 +7,8 @@
 export default {
   // All Saints
   146: { from: 'address', heading: 257 },
+  // Center of Jesus The Lord
+  148: { from: 'address', heading: 115 },
   // Annunciation
   150: { from: 'pin', heading: 261 },
   // Christ The King
@@ -25,6 +27,8 @@ export default {
   162: { from: 'pin', heading: 227 },
   // Mary Queen of Peace
   164: { from: 'address', heading: 91 },
+  // Our Lady of Lourdes - Slidell
+  170: { from: 'pin', heading: 116 },
   // Our Lady of Perpetual Help - Belle Chasse
   171: { from: 'pin', heading: 204 },
   // Our Lady of Prompt Succor - Chalmette
@@ -97,6 +101,8 @@ export default {
   226: { from: 'pin', heading: 84 },
   // St. Raymond-St. Leo the Great
   228: { from: 'address', heading: 258 },
+  // St. Mark
+  231: { from: 'pin', heading: 274 },
   // St. Mary of the Angels
   233: { from: 'address', heading: 13 },
   // Blessed Trinity
@@ -135,6 +141,8 @@ export default {
   272: { from: 'pin', heading: 124 },
   // St. Joseph, Algiers
   273: { from: 'address', heading: 211 },
+  // St. Nicholas of Myra Mission
+  275: { from: 'pin', heading: 157 },
   // Assumption Of Mary, Avondale
   280: { from: 'address', heading: 334 },
   // St John the Baptist - NO
