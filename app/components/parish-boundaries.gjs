@@ -7,80 +7,153 @@ import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { on } from '@ember/modifier';
 
+const HOW_TO_ALLOW =
+  'To use your location instead, open the site settings in your browser (usually the icon beside the web address), set Location to Allow, then reload this page.';
+
+const PERMISSION_DENIED = 1;
+
+const NOTICES = {
+  denied: {
+    title: 'We can’t see your location',
+    text: 'That’s okay. You can still find your parish by typing your address in the search box above.',
+    help: HOW_TO_ALLOW,
+  },
+  unavailable: {
+    title: 'We couldn’t find your location',
+    text: 'Your device didn’t tell us where you are. Try again, or type your address in the search box above.',
+  },
+  outside: {
+    title: 'You seem to be outside our area',
+    text: 'This map covers the Archdiocese of New Orleans. To look up a parish here, type an address in the search box above.',
+  },
+};
+
 export default class ParishBoundariesComponent extends Component {
   <template>
-    <h1>
-      Find your Parish
-    </h1>
-    <input
-      aria-label="Address or place"
-      placeholder="Enter an address or place"
-      autocomplete
-      class="large"
-      {{on "input" this.addressChanged}}
-      {{on "keydown" this.searchOnEnter}}
-    />
-    <button type="button" class="large" {{on "click" this.geoCodeAddress}}>
-      Search
-    </button>{{this.statusMessage}}<br />
-    <br />
-    <input
-      type="checkbox"
-      id="parishes"
-      name="parishes"
-      checked={{this.isParishesChecked}}
-      class="checkbox"
-      {{on "change" this.parishesSelected}}
-    />
-    <label for="parishes">
-      Parishes
-    </label>
-    <input
-      type="checkbox"
-      id="offices"
-      name="offices"
-      checked={{this.isOfficesChecked}}
-      class="checkbox"
-      {{on "change" this.officesSelected}}
-    />
-    <label for="offices">
-      Offices
-    </label>
-    <input
-      type="checkbox"
-      id="schools"
-      name="schools"
-      checked={{this.isSchoolsChecked}}
-      class="checkbox"
-      {{on "change" this.schoolsSelected}}
-    />
-    <label for="schools">
-      Schools
-    </label>
-    <br />
-    <br />
-    <button type="button" class="link" {{on "click" this.toggle}}>
-      <span>
-        Toggle
-      </span>
+    <div class="finder">
+      <section class="finder-panel">
+        <h1>Find your Parish</h1>
 
-      {{#if this.boundaries}}
-        <span>
-          Deaneries
-        </span>
-      {{else}}
-        <span>
-          Parish Boundaries
-        </span>
-      {{/if}}
-    </button>
+        <form class="search" {{on "submit" this.search}}>
+          <label for="address">Address or place</label>
+          <div class="search-row">
+            <input
+              id="address"
+              type="text"
+              placeholder="Street address, city or ZIP"
+              enterkeyhint="search"
+              {{on "input" this.addressChanged}}
+            />
+            <button type="submit" class="primary" disabled={{this.isNotReady}}>
+              Search
+            </button>
+          </div>
+        </form>
 
-    <div class="parish-map" {{this.mapModifier}}></div>
+        <button
+          type="button"
+          class="secondary"
+          disabled={{this.isNotReady}}
+          {{on "click" this.locate}}
+        >
+          Use my location
+        </button>
+        <p class="hint">
+          Your browser will ask for permission. Choose
+          <strong>Allow</strong>
+          to center the map on you. We only use it to show parishes near you.
+        </p>
+
+        <div role="status">
+          {{#if this.statusMessage}}
+            <p class="status">{{this.statusMessage}}</p>
+          {{/if}}
+          {{#if this.notice}}
+            <div class="notice">
+              <h2>{{this.notice.title}}</h2>
+              <p>{{this.notice.text}}</p>
+              {{#if this.notice.help}}
+                <p>{{this.notice.help}}</p>
+              {{/if}}
+              <button
+                type="button"
+                class="notice-close"
+                aria-label="Close message"
+                {{on "click" this.closeNotice}}
+              >
+                ×
+              </button>
+            </div>
+          {{/if}}
+        </div>
+
+        <fieldset class="switch">
+          <legend>Boundaries</legend>
+          <div class="switch-options">
+            <input
+              type="radio"
+              id="show-parishes"
+              name="boundaries"
+              checked={{this.boundaries}}
+              {{on "change" this.showParishes}}
+            />
+            <label for="show-parishes">Parishes</label>
+            <input
+              type="radio"
+              id="show-deaneries"
+              name="boundaries"
+              checked={{this.isShowingDeaneries}}
+              {{on "change" this.showDeaneries}}
+            />
+            <label for="show-deaneries">Deaneries</label>
+          </div>
+        </fieldset>
+
+        <fieldset class="checks">
+          <legend>Show on map</legend>
+          <label for="parishes">
+            <input
+              type="checkbox"
+              id="parishes"
+              checked={{this.isParishesChecked}}
+              {{on "change" this.parishesSelected}}
+            />
+            Churches
+          </label>
+          <label for="schools">
+            <input
+              type="checkbox"
+              id="schools"
+              checked={{this.isSchoolsChecked}}
+              {{on "change" this.schoolsSelected}}
+            />
+            Schools
+          </label>
+          <label for="offices">
+            <input
+              type="checkbox"
+              id="offices"
+              checked={{this.isOfficesChecked}}
+              {{on "change" this.officesSelected}}
+            />
+            Offices
+          </label>
+        </fieldset>
+      </section>
+
+      <div class="map-area">
+        <div class="parish-map" {{this.mapModifier}}></div>
+        {{#if this.mapMessage}}
+          <p class="map-message">{{this.mapMessage}}</p>
+        {{/if}}
+      </div>
+    </div>
   </template>
   @service store;
   @service googleMaps;
 
   map = null;
+  mapElement = null;
   geocoder = null;
   infoWindow = null;
   deaneriesLayer = null;
@@ -89,7 +162,10 @@ export default class ParishBoundariesComponent extends Component {
   currentPositionMarker = null;
   currentDistance = null;
 
+  @tracked isReady = false;
   @tracked statusMessage = null;
+  @tracked mapMessage = null;
+  @tracked notice = null;
   @tracked boundaries = true;
   @tracked isParishesChecked = true;
   @tracked isSchoolsChecked = false;
@@ -102,7 +178,13 @@ export default class ParishBoundariesComponent extends Component {
   });
 
   async setupMap(element) {
-    await this.googleMaps.load();
+    try {
+      await this.googleMaps.load();
+    } catch {
+      this.mapMessage = 'The map couldn’t load. Please reload this page.';
+      return;
+    }
+    this.mapElement = element;
 
     this.map = new google.maps.Map(element, {
       mapId: ENV.GOOGLE_MAP_ID,
@@ -115,8 +197,9 @@ export default class ParishBoundariesComponent extends Component {
 
     this.map.addListener('bounds_changed', () => this.boundsChanged.perform());
 
-    this.geoLocate();
     this.setupDataLayers();
+    this.isReady = true;
+    this.checkLocationPermission();
   }
 
   setupDataLayers() {
@@ -204,20 +287,73 @@ export default class ParishBoundariesComponent extends Component {
     }
   }
 
-  geoLocate() {
-    if (!navigator.geolocation) return;
-    const gno = new CircularGeofenceRegion({
-      name: 'gno',
-      latitude: 30.193627,
-      longitude: -90.165482,
-      radius: 61570, // meters ~ 186 miles from an arbitrary center point in LA
-    });
-    navigator.geolocation.getCurrentPosition((position) => {
-      const { latitude: lat, longitude: lng } = position.coords;
-      if (gno.inside(lat, lng)) {
-        this.map.setCenter({ lat, lng });
-      }
-    });
+  // Never opens the browser's permission prompt: that waits until the visitor
+  // asks for it, so they know why they are being asked.
+  async checkLocationPermission() {
+    let permission;
+    try {
+      permission = await navigator.permissions.query({ name: 'geolocation' });
+    } catch {
+      return; // Older browsers can't say; the button still works.
+    }
+    if (permission.state === 'granted') this.locate();
+    if (permission.state === 'denied') this.notice = NOTICES.denied;
+  }
+
+  @action
+  locate() {
+    this.notice = null;
+    if (!navigator.geolocation) {
+      this.notice = NOTICES.unavailable;
+      return;
+    }
+    this.statusMessage = 'Finding your location…';
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        this.statusMessage = null;
+        const position = { lat: coords.latitude, lng: coords.longitude };
+        if (isNearby(position)) {
+          this.showPosition(position);
+        } else {
+          this.notice = NOTICES.outside;
+        }
+      },
+      (error) => {
+        this.statusMessage = null;
+        this.notice =
+          error.code === PERMISSION_DENIED
+            ? NOTICES.denied
+            : NOTICES.unavailable;
+      },
+      { timeout: 10000, maximumAge: 60000 },
+    );
+  }
+
+  @action
+  closeNotice() {
+    this.notice = null;
+  }
+
+  showPosition(position) {
+    this.map.setCenter(position);
+    this.map.setZoom(14);
+    if (this.currentPositionMarker) {
+      this.currentPositionMarker.position = position;
+    } else {
+      this.currentPositionMarker = new google.maps.marker.AdvancedMarkerElement(
+        { map: this.map, position },
+      );
+    }
+    // On phones the map sits below the search box.
+    this.mapElement.scrollIntoView({ block: 'nearest' });
+  }
+
+  get isNotReady() {
+    return !this.isReady;
+  }
+
+  get isShowingDeaneries() {
+    return !this.boundaries;
   }
 
   get typesSelected() {
@@ -236,22 +372,32 @@ export default class ParishBoundariesComponent extends Component {
 
   fetchLocations = task({ restartable: true }, async () => {
     const types = this.typesSelected;
-    if (types.length === 0) return;
-    this.statusMessage = 'Loading...';
+    if (types.length === 0) {
+      this.mapMessage = null;
+      return;
+    }
+    this.mapMessage = 'Loading…';
     const center = this.map.getCenter();
-    const records = await this.store.query('location', {
-      types,
-      lat: center.lat(),
-      lng: center.lng(),
-      distance: this.currentDistance,
-    });
+    let records;
+    try {
+      records = await this.store.query('location', {
+        types,
+        lat: center.lat(),
+        lng: center.lng(),
+        distance: this.currentDistance,
+      });
+    } catch {
+      this.mapMessage =
+        'We couldn’t load the churches, schools and offices. Move the map to try again.';
+      return;
+    }
 
     const newLocations = records.filter(
       (loc) => !this.locations.find((l) => l.id === loc.id),
     );
     newLocations.forEach((location) => this.createMarker(location));
     this.locations = this.locations.concat(newLocations);
-    this.statusMessage = null;
+    this.mapMessage = null;
   });
 
   calcDistance() {
@@ -274,15 +420,17 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   @action
-  toggle() {
-    this.boundaries = !this.boundaries;
-    if (this.boundaries) {
-      this.deaneriesLayer.setMap(null);
-      this.parishBoundariesLayer.setMap(this.map);
-    } else {
-      this.parishBoundariesLayer.setMap(null);
-      this.deaneriesLayer.setMap(this.map);
-    }
+  showParishes() {
+    this.boundaries = true;
+    this.deaneriesLayer?.setMap(null);
+    this.parishBoundariesLayer?.setMap(this.map);
+  }
+
+  @action
+  showDeaneries() {
+    this.boundaries = false;
+    this.parishBoundariesLayer?.setMap(null);
+    this.deaneriesLayer?.setMap(this.map);
   }
 
   @action
@@ -291,33 +439,31 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   @action
-  searchOnEnter(e) {
-    if (e.key === 'Enter') this.geoCodeAddress();
-  }
-
-  @action
-  geoCodeAddress() {
-    if (!this.address) return;
-    this.statusMessage = 'Searching...';
+  search(e) {
+    e.preventDefault();
+    if (!this.address?.trim()) {
+      this.statusMessage = 'Type an address, city or ZIP code first.';
+      return;
+    }
+    this.notice = null;
+    this.statusMessage = 'Searching…';
     this.geocoder.geocode(
       { address: `${this.address}, Louisiana` },
       (results, status) => {
-        if (status === 'OK') {
-          const position = results[0].geometry.location;
-          this.map.setCenter(position);
-          this.map.setZoom(14);
-          if (this.currentPositionMarker) {
-            this.currentPositionMarker.position = position;
-          } else {
-            this.currentPositionMarker =
-              new google.maps.marker.AdvancedMarkerElement({
-                map: this.map,
-                position,
-              });
-          }
-          this.statusMessage = null;
+        // Google answers a search it can't place with the whole state.
+        const found =
+          status === 'OK' &&
+          !results[0].types?.includes('administrative_area_level_1');
+
+        if (found) {
+          this.showPosition(results[0].geometry.location);
+          this.statusMessage = `Showing ${results[0].formatted_address}`;
+        } else if (status === 'OK' || status === 'ZERO_RESULTS') {
+          this.statusMessage =
+            'We couldn’t find that address. Try adding a city or ZIP code.';
         } else {
-          this.statusMessage = status;
+          this.statusMessage =
+            'The search isn’t working right now. Please try again in a moment.';
         }
       },
     );
@@ -345,23 +491,17 @@ export default class ParishBoundariesComponent extends Component {
   }
 }
 
-// https://stackoverflow.com/questions/50453003/html5-geolocation-api-with-geofencing
-class CircularGeofenceRegion {
-  constructor(opts) {
-    Object.assign(this, opts);
-  }
-
-  inside(lat2, lon2) {
-    const lat1 = this.latitude;
-    const lon1 = this.longitude;
-    const R = 63710; // Earth's radius in m
-    return (
-      Math.acos(
-        Math.sin(lat1) * Math.sin(lat2) +
-          Math.cos(lat1) * Math.cos(lat2) * Math.cos(lon2 - lon1),
-      ) *
-        R <
-      this.radius
+// Within 150 km of the middle of the archdiocese, which reaches Grand Isle,
+// Bogalusa and the mouth of the river.
+function isNearby({ lat, lng }) {
+  const radians = (degrees) => (degrees * Math.PI) / 180;
+  const [lat1, lng1] = [radians(30.193627), radians(-90.165482)];
+  const [lat2, lng2] = [radians(lat), radians(lng)];
+  const kilometers =
+    6371 *
+    Math.acos(
+      Math.sin(lat1) * Math.sin(lat2) +
+        Math.cos(lat1) * Math.cos(lat2) * Math.cos(lng2 - lng1),
     );
-  }
+  return kilometers < 150;
 }

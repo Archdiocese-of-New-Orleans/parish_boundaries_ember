@@ -110,11 +110,20 @@ export function setupFakeGoogleMaps(hooks) {
 
     // The browser's own location must not affect the tests.
     this.position = null;
+    this.locationError = null;
+    this.locationRequests = 0;
+    this.locationPermission = 'prompt';
+    Object.defineProperty(navigator, 'permissions', {
+      configurable: true,
+      value: { query: async () => ({ state: this.locationPermission }) },
+    });
     Object.defineProperty(navigator, 'geolocation', {
       configurable: true,
       value: {
-        getCurrentPosition: (success) => {
+        getCurrentPosition: (success, failure) => {
+          this.locationRequests++;
           if (this.position) success({ coords: this.position });
+          if (this.locationError) failure({ code: this.locationError });
         },
       },
     });
@@ -123,6 +132,7 @@ export function setupFakeGoogleMaps(hooks) {
   hooks.afterEach(function () {
     window.google = this.originalGoogle;
     delete navigator.geolocation;
+    delete navigator.permissions;
   });
 }
 
