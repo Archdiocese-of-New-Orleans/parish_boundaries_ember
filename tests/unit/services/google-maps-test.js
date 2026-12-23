@@ -14,9 +14,10 @@ const CHURCH = {
   state: 'LA',
   zip: 70002,
 };
-// One church whose photo is found by its address, and one by its map pin.
+// Churches whose photo is found by address, by map pin and by camera spot.
 const BY_ADDRESS = '191';
 const BY_PIN = '182';
+const BY_SPOT = '259';
 
 module('Unit | Service | google-maps', function (hooks) {
   setupTest(hooks);
@@ -60,6 +61,16 @@ module('Unit | Service | google-maps', function (hooks) {
       this.requests[0].searchParams.get('location'),
       '29.95,-90.2',
     );
+  });
+
+  test('it finds a photo by camera spot and zooms in', async function (assert) {
+    const photo = await this.service.findPhoto({ ...CHURCH, id: BY_SPOT });
+    assert.strictEqual(
+      this.requests[0].searchParams.get('location'),
+      '30.04352,-90.26919',
+    );
+    assert.strictEqual(new URL(photo.src).searchParams.get('fov'), '40');
+    assert.strictEqual(new URL(photo.link).searchParams.get('fov'), '40');
   });
 
   test('it only has photos of the churches that were checked', function (assert) {
