@@ -6,6 +6,7 @@ import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { on } from '@ember/modifier';
+import AddressSearch from './address-search';
 import { findBoundary, findChurch } from '../utils/parish-finder';
 
 const HOW_TO_ALLOW =
@@ -57,21 +58,11 @@ export default class ParishBoundariesComponent extends Component {
       <section class="finder-panel">
         <h1>Find your Parish</h1>
 
-        <form class="search" {{on "submit" this.search}}>
-          <label for="address">Address or place</label>
-          <div class="search-row">
-            <input
-              id="address"
-              type="text"
-              placeholder="Street address, city or ZIP"
-              enterkeyhint="search"
-              {{on "input" this.addressChanged}}
-            />
-            <button type="submit" class="primary" disabled={{this.isNotReady}}>
-              Search
-            </button>
-          </div>
-        </form>
+        <AddressSearch
+          @disabled={{this.isNotReady}}
+          @onSearch={{this.search}}
+          @onPick={{this.showPlace}}
+        />
 
         <button
           type="button"
@@ -508,9 +499,8 @@ export default class ParishBoundariesComponent extends Component {
     }
   }
 
-  async showParishForAddress({ geometry, formatted_address, types }) {
-    const { location } = geometry;
-    const address = formatted_address.replace(/, USA$/, '');
+  async showParishForAddress({ location, formattedAddress, types }) {
+    const address = formattedAddress.replace(/, USA$/, '');
 
     if (!types.some((type) => EXACT_PLACES.includes(type))) {
       this.clearSelection();
@@ -635,21 +625,22 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   @action
-  addressChanged(e) {
-    this.address = e.target.value;
+  showPlace(place) {
+    this.notice = null;
+    this.showPosition(place.location);
+    this.showParishForAddress(place);
   }
 
   @action
-  search(e) {
-    e.preventDefault();
-    if (!this.address?.trim()) {
+  search(address) {
+    if (!address.trim()) {
       this.statusMessage = 'Type an address, city or ZIP code first.';
       return;
     }
     this.notice = null;
     this.statusMessage = 'Searching…';
     this.geocoder.geocode(
-      { address: `${this.address}, Louisiana` },
+      { address: `${address}, Louisiana` },
       (results, status) => {
         // Google answers a search it can't place with the whole state.
         const found =
@@ -657,8 +648,12 @@ export default class ParishBoundariesComponent extends Component {
           !results[0].types?.includes('administrative_area_level_1');
 
         if (found) {
-          this.showPosition(results[0].geometry.location);
-          this.showParishForAddress(results[0]);
+          const [{ geometry, formatted_address, types }] = results;
+          this.showPlace({
+            location: geometry.location,
+            formattedAddress: formatted_address,
+            types,
+          });
         } else if (status === 'OK' || status === 'ZERO_RESULTS') {
           this.statusMessage =
             'We couldn’t find that address. Try adding a city or ZIP code.';

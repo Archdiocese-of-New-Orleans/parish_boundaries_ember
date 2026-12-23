@@ -10,6 +10,8 @@ export function setupFakeGoogleMaps(hooks) {
       infoWindows: [],
       geocodeResponse: { results: [], status: 'ZERO_RESULTS' },
       geocodeRequests: [],
+      suggestions: [],
+      suggestionRequests: [],
     };
 
     class Evented {
@@ -117,6 +119,16 @@ export function setupFakeGoogleMaps(hooks) {
     };
     const googleMaps = this.owner.lookup('service:google-maps');
     googleMaps.load = () => Promise.resolve();
+    googleMaps.loadPlaces = async () => ({
+      AutocompleteSessionToken: class {},
+      AutocompleteSuggestion: {
+        fetchAutocompleteSuggestions: async (request) => {
+          created.suggestionRequests.push(request);
+          if (created.suggestions instanceof Error) throw created.suggestions;
+          return { suggestions: created.suggestions };
+        },
+      },
+    });
     // Shows every pin on its own; a test can call the options to make a group.
     googleMaps.groupPins = (options) => {
       created.groupPins = options;
@@ -156,6 +168,23 @@ export function setupFakeGoogleMaps(hooks) {
 
 export function fakeFeature(properties, id) {
   return { getProperty: (name) => properties[name], getId: () => id };
+}
+
+// A suggestion whose details are `place`, or fail to load without one.
+export function fakeSuggestion(mainText, secondaryText, place) {
+  return {
+    placePrediction: {
+      text: { text: `${mainText}, ${secondaryText}` },
+      mainText: { text: mainText },
+      secondaryText: { text: secondaryText },
+      toPlace: () => ({
+        ...place,
+        fetchFields: async () => {
+          if (!place) throw new Error('no details');
+        },
+      }),
+    },
+  };
 }
 
 export function fakeGroup(markers, span) {

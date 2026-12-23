@@ -18,6 +18,11 @@ export default class GoogleMapsService extends Service {
     return this._promise;
   }
 
+  // Only needed once someone types an address.
+  loadPlaces() {
+    return importLibrary('places');
+  }
+
   // Shows pins that would overlap as one numbered circle.
   groupPins(options) {
     return new MarkerClusterer(options);
