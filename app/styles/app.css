@@ -249,6 +249,25 @@ a:hover {
   padding: 6px 0;
 }
 
+.pin-details {
+  max-width: 280px;
+}
+
+.pin-photo {
+  display: block;
+  width: 280px;
+  max-width: 100%;
+}
+
+.pin-photo img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 280 / 158;
+  margin-bottom: 6px;
+  border-radius: var(--radius);
+  background-color: #e8e8ee;
+}
+
 /* Controls */
 button,
 input {

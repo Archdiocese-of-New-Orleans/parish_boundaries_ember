@@ -36,6 +36,9 @@ const GROUP_RADIUS = 60;
 // zooming in can't separate places that share an address.
 const SAME_PLACE = 0.001;
 
+// Matches the width in app.css where the parish card sits over the map.
+const PHONE = '(max-width: 767px)';
+
 const NOTICES = {
   denied: {
     title: 'We can’t see your location',
@@ -388,18 +391,49 @@ export default class ParishBoundariesComponent extends Component {
 
     marker.addListener('gmp-click', () => {
       this.whenPinClicked(() => {
-        this.infoWindow.setContent(`
-          <div class="text-center">
-            <h2>${nameLink(location)}</h2>
-            <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
-            <span>${location.city}, ${location.state} ${location.zip}</span></p>
-          </div>
-        `);
+        // On phones the parish card would cover the popup.
+        if (window.matchMedia(PHONE).matches) this.clearSelection();
+        const content = document.createElement('div');
+        content.className = 'pin-details';
+        content.innerHTML = `
+          <h2>${nameLink(location)}</h2>
+          <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
+          <span>${location.city}, ${location.state} ${location.zip}</span></p>
+        `;
+        this.addPhoto(content, location);
+        this.infoWindow.setContent(content);
         this.infoWindow.open(this.map, marker);
       });
     });
 
     this.markers.set(location.id, marker);
+  }
+
+  // Takes up the photo's space before it loads, because Google only fits the
+  // popup on the map when it opens.
+  async addPhoto(content, location) {
+    if (!this.googleMaps.hasPhoto(location)) return;
+
+    const link = document.createElement('a');
+    link.className = 'pin-photo';
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+
+    const image = document.createElement('img');
+    image.alt = '';
+    // For example, when the daily limit on photos is reached.
+    image.addEventListener('error', () => link.remove());
+
+    link.append(image, 'Look around in Street View');
+    content.append(link);
+
+    const photo = await this.googleMaps.findPhoto(location);
+    if (photo) {
+      image.src = photo.src;
+      link.href = photo.link;
+    } else {
+      link.remove();
+    }
   }
 
   // A click on a pin also reaches the shape under it, which must ignore it.
