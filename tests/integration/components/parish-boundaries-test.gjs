@@ -319,6 +319,22 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom('.parish-card').doesNotIncludeText('Harahan');
   });
 
+  test('the marker for an address stays behind the church pins', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const location = latLng({ lat: 29.95, lng: -90.2 });
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['street_address'],
+    });
+
+    const searched = this.google.markers.at(-1);
+    assert.strictEqual(searched.position, location);
+    // Google stacks the church pins by their place on the screen, in pixels.
+    assert.true(searched.zIndex < -10000);
+  });
+
   test('the card shows the church and directions to it', async function (assert) {
     await this.renderMap();
     await this.searchFor('7100 Jefferson Hwy', {
