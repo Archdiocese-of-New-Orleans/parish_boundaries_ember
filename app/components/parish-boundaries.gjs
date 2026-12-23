@@ -6,9 +6,26 @@ import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { on } from '@ember/modifier';
+import { findBoundary, findChurch } from '../utils/parish-finder';
 
 const HOW_TO_ALLOW =
   'To use your location instead, open the site settings in your browser (usually the icon beside the web address), set Location to Allow, then reload this page.';
+
+const PARISH_BOUNDARIES_URL = '/parish_boundaries12232026.json';
+
+// Results that are one spot. A city or ZIP code can cover several parishes.
+const EXACT_PLACES = [
+  'street_address',
+  'premise',
+  'subpremise',
+  'intersection',
+  'establishment',
+  'point_of_interest',
+];
+
+const NAVY = '#43498e';
+// The red in the archdiocese's crest. Navy lines look like Google's highways.
+const RED = '#a3262a';
 
 const PERMISSION_DENIED = 1;
 
@@ -87,6 +104,47 @@ export default class ParishBoundariesComponent extends Component {
           {{/if}}
         </div>
 
+        {{#if this.selected}}
+          <section class="parish-card" aria-label="Parish details">
+            <p class="parish-card-intro">{{this.selected.intro}}</p>
+            <h2>{{this.selected.boundary.properties.name}}</h2>
+            {{#if this.church}}
+              <p>
+                {{this.church.name}}<br />
+                {{this.church.address}}<br />
+                {{#if this.church.address_2}}
+                  {{this.church.address_2}}<br />
+                {{/if}}
+                {{this.church.city}},
+                {{this.church.state}}
+                {{this.church.zip}}
+              </p>
+            {{/if}}
+            <p class="parish-card-links">
+              {{#if this.church}}
+                <a
+                  href={{this.directionsUrl}}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >Get directions</a>
+              {{/if}}
+              <a
+                href={{this.parishInfoUrl}}
+                target="_blank"
+                rel="noopener noreferrer"
+              >Parish information</a>
+            </p>
+            <button
+              type="button"
+              class="notice-close"
+              aria-label="Close parish details"
+              {{on "click" this.clearSelection}}
+            >
+              ×
+            </button>
+          </section>
+        {{/if}}
+
         <fieldset class="switch">
           <legend>Boundaries</legend>
           <div class="switch-options">
@@ -161,12 +219,16 @@ export default class ParishBoundariesComponent extends Component {
   markers = new Map();
   currentPositionMarker = null;
   currentDistance = null;
+  boundariesLoaded = null;
+  features = [];
 
   @tracked isReady = false;
   @tracked statusMessage = null;
   @tracked mapMessage = null;
   @tracked notice = null;
   @tracked boundaries = true;
+  @tracked selected = null;
+  @tracked churches = [];
   @tracked isParishesChecked = true;
   @tracked isSchoolsChecked = false;
   @tracked isOfficesChecked = false;
@@ -190,6 +252,7 @@ export default class ParishBoundariesComponent extends Component {
       mapId: ENV.GOOGLE_MAP_ID,
       center: { lat: 29.987571, lng: -90.210292 },
       zoom: 12,
+      clickableIcons: false,
     });
 
     this.geocoder = new google.maps.Geocoder();
@@ -204,31 +267,17 @@ export default class ParishBoundariesComponent extends Component {
 
   setupDataLayers() {
     this.parishBoundariesLayer = new google.maps.Data({ map: this.map });
-    this.parishBoundariesLayer.loadGeoJson('/parish_boundaries12232026.json');
-    this.parishBoundariesLayer.setStyle((feature) => ({
-      fillColor: feature.getProperty('fill'),
-      fillOpacity: feature.getProperty('fill-opacity'),
-      strokeColor: feature.getProperty('stroke'),
-      strokeOpacity: feature.getProperty('stroke-opacity'),
-      strokeWeight: feature.getProperty('stroke-width'),
-    }));
+    this.boundariesLoaded = this.loadBoundaries();
+    this.styleLayer(this.parishBoundariesLayer);
     this.parishBoundariesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
-      const name = event.feature.getProperty('name');
-      this.infoWindow.setContent(`<strong>${name}</strong>`);
-      this.infoWindow.setPosition(event.latLng);
-      this.infoWindow.open(this.map);
+      this.infoWindow.close();
+      this.select(this.features[event.feature.getId()], 'Selected parish');
     });
 
     this.deaneriesLayer = new google.maps.Data({ map: null });
     this.deaneriesLayer.loadGeoJson('/deaneries.json');
-    this.deaneriesLayer.setStyle((feature) => ({
-      fillColor: feature.getProperty('fill'),
-      fillOpacity: feature.getProperty('fill-opacity'),
-      strokeColor: feature.getProperty('stroke'),
-      strokeOpacity: feature.getProperty('stroke-opacity'),
-      strokeWeight: feature.getProperty('stroke-width'),
-    }));
+    this.styleLayer(this.deaneriesLayer);
     this.deaneriesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
       const name = event.feature.getProperty('name');
@@ -238,6 +287,92 @@ export default class ParishBoundariesComponent extends Component {
       this.infoWindow.setPosition(event.latLng);
       this.infoWindow.open(this.map);
     });
+  }
+
+  async loadBoundaries() {
+    try {
+      const response = await fetch(PARISH_BOUNDARIES_URL);
+      const geoJson = await response.json();
+      geoJson.features.forEach((feature, index) => (feature.id = index));
+      this.parishBoundariesLayer.addGeoJson(geoJson);
+      this.features = geoJson.features;
+    } catch {
+      this.mapMessage =
+        'The parish boundaries couldn’t load. Please reload this page.';
+    }
+  }
+
+  // The same quiet look for every shape, so the selected parish stands out.
+  styleLayer(layer) {
+    layer.setStyle((feature) => {
+      const isSelected =
+        layer === this.parishBoundariesLayer &&
+        this.selected?.boundary.id === feature.getId();
+      return {
+        fillColor: NAVY,
+        fillOpacity: isSelected ? 0.35 : 0.06,
+        strokeColor: isSelected ? NAVY : RED,
+        strokeOpacity: 0.9,
+        strokeWeight: isSelected ? 3.5 : 2.25,
+        zIndex: isSelected ? 1 : 0,
+      };
+    });
+  }
+
+  select(boundary, intro) {
+    this.selected = { boundary, intro };
+    this.styleLayer(this.parishBoundariesLayer);
+    this.loadChurches.perform();
+  }
+
+  @action
+  clearSelection() {
+    this.selected = null;
+    this.styleLayer(this.parishBoundariesLayer);
+  }
+
+  // Selects the parish at a position. Returns whether there is one.
+  async selectAt(position, intro) {
+    this.clearSelection();
+    this._latestPosition = position;
+    await this.boundariesLoaded;
+    // A newer search may have finished while the boundaries were loading.
+    if (this._latestPosition !== position) return true;
+
+    const boundary = findBoundary(this.features, position);
+    if (boundary) this.select(boundary, intro);
+    return Boolean(boundary);
+  }
+
+  // Every church, because a parish's own can be outside the visible map.
+  loadChurches = task({ drop: true }, async () => {
+    if (this.churches.length > 0) return;
+    try {
+      const records = await this.store.query('location', {
+        types: ['parish'],
+        lat: 30.1,
+        lng: -90.1,
+        distance: 150,
+      });
+      this.churches = records.filter(({ type }) => type === 'Parish');
+    } catch {
+      // The card is still useful without the address.
+    }
+  });
+
+  get church() {
+    return findChurch(this.selected.boundary, this.churches);
+  }
+
+  get directionsUrl() {
+    const { address, city, state, zip } = this.church;
+    const destination = `${address}, ${city}, ${state} ${zip}`;
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
+  }
+
+  get parishInfoUrl() {
+    const name = this.church?.name ?? this.selected.boundary.properties.name;
+    return `https://nolacatholic.org/search?query=${encodeURIComponent(name)}`;
   }
 
   createMarker(location) {
@@ -314,6 +449,7 @@ export default class ParishBoundariesComponent extends Component {
         const position = { lat: coords.latitude, lng: coords.longitude };
         if (isNearby(position)) {
           this.showPosition(position);
+          this.showParishAtVisitor(position);
         } else {
           this.notice = NOTICES.outside;
         }
@@ -327,6 +463,30 @@ export default class ParishBoundariesComponent extends Component {
       },
       { timeout: 10000, maximumAge: 60000 },
     );
+  }
+
+  async showParishAtVisitor(position) {
+    if (!(await this.selectAt(position, 'You’re in'))) {
+      this.statusMessage =
+        'You’re not inside a parish boundary on this map. Click a parish to see its details.';
+    }
+  }
+
+  async showParishForAddress({ geometry, formatted_address, types }) {
+    const { location } = geometry;
+    const address = formatted_address.replace(/, USA$/, '');
+
+    if (!types.some((type) => EXACT_PLACES.includes(type))) {
+      this.clearSelection();
+      this._latestPosition = null;
+      this.statusMessage = `Showing ${address}. Add a street address to find the exact parish.`;
+      return;
+    }
+    this.statusMessage = null;
+    const position = { lat: location.lat(), lng: location.lng() };
+    if (!(await this.selectAt(position, `${address} is in`))) {
+      this.statusMessage = `Showing ${address}. It isn’t inside a parish boundary on this map.`;
+    }
   }
 
   @action
@@ -457,7 +617,7 @@ export default class ParishBoundariesComponent extends Component {
 
         if (found) {
           this.showPosition(results[0].geometry.location);
-          this.statusMessage = `Showing ${results[0].formatted_address}`;
+          this.showParishForAddress(results[0]);
         } else if (status === 'OK' || status === 'ZERO_RESULTS') {
           this.statusMessage =
             'We couldn’t find that address. Try adding a city or ZIP code.';

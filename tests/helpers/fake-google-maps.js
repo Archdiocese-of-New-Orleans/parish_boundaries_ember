@@ -55,6 +55,9 @@ export function setupFakeGoogleMaps(hooks) {
       loadGeoJson(url) {
         this.url = url;
       }
+      addGeoJson(geoJson) {
+        this.features = geoJson.features;
+      }
       setStyle(style) {
         this.style = style;
       }
@@ -72,6 +75,9 @@ export function setupFakeGoogleMaps(hooks) {
       }
       setPosition(position) {
         this.position = position;
+      }
+      close() {
+        this.openedOn = null;
       }
       open(map, anchor) {
         this.openedOn = map;
@@ -136,10 +142,10 @@ export function setupFakeGoogleMaps(hooks) {
   });
 }
 
-export function fakeFeature(properties) {
-  return { getProperty: (name) => properties[name] };
+export function fakeFeature(properties, id) {
+  return { getProperty: (name) => properties[name], getId: () => id };
 }
 
-function latLng({ lat, lng }) {
+export function latLng({ lat, lng }) {
   return { lat: () => lat, lng: () => lng };
 }

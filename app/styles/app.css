@@ -357,7 +357,7 @@ fieldset {
   accent-color: var(--navy);
 }
 
-/* Location notice */
+/* Location notice and parish card */
 .notice {
   position: relative;
   margin-top: 14px;
@@ -393,4 +393,68 @@ button.notice-close {
   line-height: 1;
   color: var(--text);
   background: none;
+}
+
+.parish-card {
+  position: relative;
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--navy);
+  border-left-width: 5px;
+  border-radius: var(--radius);
+  background-color: var(--navy-tint);
+}
+
+.parish-card h2 {
+  margin: 4px 0 6px;
+  font-size: 24px;
+  line-height: 1.2;
+  color: var(--navy);
+}
+
+.parish-card p {
+  margin: 0;
+}
+
+.parish-card .parish-card-intro {
+  margin-right: 32px;
+}
+
+.parish-card .parish-card-links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 20px;
+}
+
+.parish-card-links a {
+  padding: 10px 0;
+  font-weight: bold;
+}
+
+/* On phones the card is a sheet over the bottom of the screen. */
+@media (max-width: 767px) {
+  .parish-card {
+    position: fixed;
+    right: 8px;
+    bottom: calc(8px + env(safe-area-inset-bottom));
+    left: 8px;
+    z-index: 2;
+    max-height: 45vh;
+    margin: 0;
+    overflow-y: auto;
+    box-shadow: 0 2px 12px rgb(0 0 0 / 40%);
+    animation: slide-up 0.25s ease-out;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .parish-card {
+    animation: none;
+  }
 }

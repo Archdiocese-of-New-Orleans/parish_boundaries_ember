@@ -2,6 +2,7 @@ import { module, test } from 'qunit';
 import { setupRenderingTest } from 'parish-boundaries-ember/tests/helpers';
 import {
   fakeFeature,
+  latLng,
   setupFakeGoogleMaps,
 } from 'parish-boundaries-ember/tests/helpers/fake-google-maps';
 import { click, fillIn, render, settled, waitUntil } from '@ember/test-helpers';
@@ -11,7 +12,7 @@ const LOCATIONS = [
   {
     id: '1',
     type: 'Parish',
-    name: 'St. Rita',
+    name: 'St. Rita - Harahan',
     address: '7100 Jefferson Hwy',
     city: 'Harahan',
     state: 'LA',
@@ -34,9 +35,16 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       return LOCATIONS;
     };
 
+    this.searchFor = async (address, result) => {
+      this.google.geocodeResponse = { results: [result], status: 'OK' };
+      await fillIn('#address', address);
+      await click('.search button');
+    };
+
     this.renderMap = async () => {
       await render(<template><ParishBoundaries /></template>);
       await waitUntil(() => this.google.layers.length === 2);
+      await waitUntil(() => this.google.layers[0].features);
       await settled();
       [this.map] = this.google.maps;
       [this.parishes, this.deaneries] = this.google.layers;
@@ -78,51 +86,46 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.deaneries.map, null);
   });
 
-  test('it styles each shape from its GeoJSON properties', async function (assert) {
+  test('clicking a parish highlights it and shows its card', async function (assert) {
     await this.renderMap();
-    const feature = fakeFeature({
-      fill: '#c2185b',
-      'fill-opacity': 0.3,
-      stroke: '#000000',
-      'stroke-opacity': 1,
-      'stroke-width': 1.2,
-    });
-    const expected = {
-      fillColor: '#c2185b',
-      fillOpacity: 0.3,
-      strokeColor: '#000000',
-      strokeOpacity: 1,
-      strokeWeight: 1.2,
-    };
+    const { id } = this.parishes.features.find(
+      ({ properties }) => properties.name === 'St. Clement of Rome Parish',
+    );
+    const feature = fakeFeature({}, id);
+    const other = fakeFeature({}, id + 1);
+    const quiet = this.parishes.style(other);
+    assert.deepEqual(this.parishes.style(feature), quiet);
 
-    assert.deepEqual(this.parishes.style(feature), expected);
-    assert.deepEqual(this.deaneries.style(feature), expected);
+    this.parishes.trigger('click', { feature });
+    await settled();
+
+    assert.dom('.parish-card h2').hasText('St. Clement of Rome Parish');
+    assert.dom('.parish-card-links').hasText('Parish information');
+    assert.true(this.parishes.style(feature).fillOpacity > quiet.fillOpacity);
+    assert.deepEqual(this.parishes.style(other), quiet);
+    assert.deepEqual(this.deaneries.style(feature), quiet);
+
+    await click('.parish-card button');
+    assert.dom('.parish-card').doesNotExist();
+    assert.deepEqual(this.parishes.style(feature), quiet);
   });
 
-  test('clicking a shape shows its details', async function (assert) {
+  test('clicking a deanery shows its details', async function (assert) {
     await this.renderMap();
-
-    this.parishes.trigger('click', {
-      feature: fakeFeature({ name: 'St. Rita Parish' }),
-      latLng: 'parish position',
-    });
-    assert.strictEqual(
-      this.infoWindow.content,
-      '<strong>St. Rita Parish</strong>',
-    );
-    assert.strictEqual(this.infoWindow.position, 'parish position');
-    assert.strictEqual(this.infoWindow.openedOn, this.map);
 
     this.deaneries.trigger('click', {
       feature: fakeFeature({
         name: 'Deanery I',
         description: { value: '<div>Dean</div>' },
       }),
+      latLng: 'deanery position',
     });
     assert.strictEqual(
       this.infoWindow.content,
       '<strong>Deanery I</strong><div>Dean</div>',
     );
+    assert.strictEqual(this.infoWindow.position, 'deanery position');
+    assert.strictEqual(this.infoWindow.openedOn, this.map);
 
     this.deaneries.trigger('click', {
       feature: fakeFeature({ name: 'Deanery II' }),
@@ -180,12 +183,12 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
     marker.trigger('gmp-click');
     this.parishes.trigger('click', {
-      feature: fakeFeature({ name: 'Shape underneath' }),
+      feature: fakeFeature({}, 0),
     });
 
     assert.true(this.infoWindow.content.includes('St. Rita'));
     assert.true(this.infoWindow.content.includes('7100 Jefferson Hwy'));
-    assert.false(this.infoWindow.content.includes('Shape underneath'));
+    assert.dom('.parish-card').doesNotExist();
     assert.strictEqual(this.infoWindow.anchor, marker);
   });
 
@@ -209,32 +212,64 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom('.search button').isDisabled();
   });
 
-  test('searching for an address moves the map there', async function (assert) {
+  test('searching for an address shows its parish', async function (assert) {
     await this.renderMap();
-    const position = { lat: 30.4, lng: -90.1 };
-    this.google.geocodeResponse = {
-      results: [
-        {
-          geometry: { location: position },
-          formatted_address: '7887 Walmsley Ave, New Orleans, LA 70125, USA',
-          types: ['street_address'],
-        },
-      ],
-      status: 'OK',
-    };
-
-    await fillIn('#address', '7887 Walmsley Ave');
-    await click('.search button');
+    const location = latLng({ lat: 29.9571, lng: -90.111 });
+    await this.searchFor('7887 Walmsley Ave', {
+      geometry: { location },
+      formatted_address: '7887 Walmsley Ave, New Orleans, LA 70125, USA',
+      types: ['street_address'],
+    });
 
     assert.deepEqual(this.google.geocodeRequests, [
       { address: '7887 Walmsley Ave, Louisiana' },
     ]);
-    assert.strictEqual(this.map.center, position);
+    assert.strictEqual(this.map.center, location);
     assert.strictEqual(this.map.zoom, 14);
-    assert.strictEqual(this.google.markers[0].position, position);
+    assert.strictEqual(this.google.markers[0].position, location);
     assert
-      .dom('[role="status"]')
-      .hasText('Showing 7887 Walmsley Ave, New Orleans, LA 70125, USA');
+      .dom('.parish-card-intro')
+      .hasText('7887 Walmsley Ave, New Orleans, LA 70125 is in');
+    assert.dom('.parish-card h2').hasText('St. Rita Parish');
+    // The only St. Rita church in this test is the one in Harahan.
+    assert.dom('.parish-card').doesNotIncludeText('Harahan');
+  });
+
+  test('the card shows the church and directions to it', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert.dom('.parish-card h2').hasText('St. Rita Parish');
+    assert.dom('.parish-card').includesText('Harahan, LA 70123');
+    assert
+      .dom('.parish-card-links a')
+      .hasAttribute(
+        'href',
+        'https://www.google.com/maps/dir/?api=1&destination=7100%20Jefferson%20Hwy%2C%20Harahan%2C%20LA%2070123',
+      );
+  });
+
+  test('it does not name a parish for a whole city or outside every boundary', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('70433', {
+      geometry: { location: latLng({ lat: 30.47, lng: -90.1 }) },
+      formatted_address: 'Covington, LA 70433, USA',
+      types: ['postal_code'],
+    });
+    assert.dom('.parish-card').doesNotExist();
+    assert.dom('[role="status"]').includesText('Add a street address');
+
+    await this.searchFor('the lake', {
+      geometry: { location: latLng({ lat: 30.15, lng: -90.1 }) },
+      formatted_address: 'Lake Pontchartrain, Louisiana, USA',
+      types: ['establishment'],
+    });
+    assert.dom('.parish-card').doesNotExist();
+    assert.dom('[role="status"]').includesText('isn’t inside a parish');
   });
 
   test('a failed address search explains what to do', async function (assert) {
@@ -271,6 +306,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.locationRequests, 1);
     assert.deepEqual(this.map.center, { lat: 29.95, lng: -90.07 });
     assert.deepEqual(this.google.markers[0].position, this.map.center);
+    assert.dom('.parish-card-intro').hasText('You’re in');
   });
 
   test('it centers right away on a visitor who already allowed it', async function (assert) {
@@ -327,7 +363,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   test('the boundary files it loads are valid', async function (assert) {
     await this.renderMap();
 
-    for (const { url } of [this.parishes, this.deaneries]) {
+    for (const url of ['/parish_boundaries12232026.json', this.deaneries.url]) {
       const response = await fetch(url);
       assert.true(response.ok, `${url} exists`);
       const { type, features } = await response.json();
@@ -345,9 +381,6 @@ function findProblems({ properties, geometry }, index) {
   const problems = [];
 
   if (!properties.name?.trim()) problems.push(`${label} has no name`);
-  for (const key of ['fill', 'fill-opacity', 'stroke', 'stroke-width']) {
-    if (properties[key] === undefined) problems.push(`${label} has no ${key}`);
-  }
 
   const polygons = {
     Polygon: [geometry.coordinates],
