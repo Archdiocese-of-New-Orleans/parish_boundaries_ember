@@ -2,21 +2,31 @@
 // by location ID. The rest had no photo, or one of a neighbor’s house, a parking lot
 // or trees, so their popups don’t show one.
 //
-// "from" is where Google looks for the photo: the map pin or the street address.
+// "from" is where Google looks for the photo: the map pin, the street address or
+// the exact coordinates of a camera spot with a better view.
 // "heading" is the compass direction the camera faces.
+// "fov" is how wide the view is, in degrees. Smaller zooms in. It’s 90 by default.
 export default {
   // All Saints
   146: { from: 'address', heading: 257 },
+  // Blessed Francis Xavier Seelos
+  147: { from: [29.96466, -90.04611], heading: 67, fov: 69 },
   // Center of Jesus The Lord
   148: { from: 'address', heading: 115 },
+  // St. Edward The Confessor
+  149: { from: [29.98362, -90.18696], heading: 325, fov: 78 },
   // Annunciation
   150: { from: 'pin', heading: 261 },
+  // Ascension of Our Lord
+  151: { from: [30.08371, -90.47931], heading: 261, fov: 84 },
   // Christ The King
   152: { from: 'address', heading: 6 },
   // Corpus Christi-epiphany
   153: { from: 'address', heading: 260 },
   // Holy Family - Franklinton
   154: { from: 'address', heading: 261 },
+  // St. Katharine Drexel
+  156: { from: [29.93209, -90.09337], heading: 72, fov: 58 },
   // Holy Name of Mary
   159: { from: 'pin', heading: 169 },
   // Holy Spirit (Algiers)
@@ -27,12 +37,18 @@ export default {
   162: { from: 'pin', heading: 227 },
   // Mary Queen of Peace
   164: { from: 'address', heading: 91 },
+  // Mary Queen of Vietnam
+  165: { from: [30.04023, -89.919], heading: 357, fov: 78 },
   // Our Lady of Lourdes - Slidell
   170: { from: 'pin', heading: 116 },
   // Our Lady of Perpetual Help - Belle Chasse
   171: { from: 'pin', heading: 204 },
   // Our Lady of Prompt Succor - Chalmette
   173: { from: 'address', heading: 294 },
+  // Our Lady of Prompt Succor, Westwego – Holy Guardian Angels Mission, Bridge City
+  174: { from: [29.90909, -90.14514], heading: 265, fov: 80 },
+  // Our Lady of The Angels
+  175: { from: [29.92523, -90.21882], heading: 260, fov: 35 },
   // Our Lady of The Holy Rosary
   176: { from: 'address', heading: 275 },
   // Our Lady of The Lake
@@ -53,16 +69,22 @@ export default {
   190: { from: 'address', heading: 267 },
   // St. Angela Merici
   191: { from: 'address', heading: 49 },
+  // St. Ann Church And Shrine
+  192: { from: [30.0098, -90.19535], heading: 186, fov: 74 },
   // St. Anselm
   193: { from: 'pin', heading: 278 },
   // St. Anthony, Gretna
   194: { from: 'address', heading: 33 },
   // St. Anthony of Padua - New Orleans
   197: { from: 'address', heading: 229 },
+  // St. Augustine
+  198: { from: [29.96483, -90.06618], heading: 359, fov: 88 },
   // St. Benedict
   199: { from: 'pin', heading: 86 },
   // St. Benilde
   200: { from: 'address', heading: 95 },
+  // St. Bonaventure
+  201: { from: [29.9051, -90.205], heading: 159, fov: 63 },
   // St. Catherine of Siena
   202: { from: 'address', heading: 304 },
   // St. Charles Borromeo
@@ -79,6 +101,10 @@ export default {
   208: { from: 'pin', heading: 118 },
   // St. Francis Xavier
   209: { from: 'address', heading: 261 },
+  // St. Gabriel The Archangel
+  210: { from: [30.01244, -90.03839], heading: 53, fov: 90 },
+  // St. Gertrude
+  211: { from: [29.82528, -90.46857], heading: 319, fov: 45 },
   // St. Hubert
   212: { from: 'address', heading: 353 },
   // St. James Major
@@ -89,6 +115,12 @@ export default {
   217: { from: 'pin', heading: 104 },
   // Blessed Sacrament - St. Joan of Arc
   218: { from: 'pin', heading: 44 },
+  // St. John Bosco
+  219: { from: [29.86701, -90.08707], heading: 102, fov: 90 },
+  // St. John of The Cross
+  220: { from: [30.31683, -89.89188], heading: 66, fov: 48 },
+  // St. John The Baptist - Edgard
+  221: { from: [30.04477, -90.55792], heading: 253, fov: 78 },
   // St. John The Baptist - Folsom
   222: { from: 'address', heading: 71 },
   // St. John The Baptist - Paradis
@@ -101,8 +133,14 @@ export default {
   226: { from: 'pin', heading: 84 },
   // St. Raymond-St. Leo the Great
   228: { from: 'address', heading: 258 },
+  // St. Louis King of France
+  229: { from: [30.01664, -90.1244], heading: 50, fov: 90 },
+  // St. Maria Goretti
+  230: { from: [30.03685, -89.99822], heading: 161, fov: 68 },
   // St. Mark
   231: { from: 'pin', heading: 274 },
+  // St. Martha - Infant Jesus of Prague Mission
+  232: { from: [29.86954, -90.05474], heading: 101, fov: 78 },
   // St. Mary of the Angels
   233: { from: 'address', heading: 13 },
   // Blessed Trinity
@@ -129,10 +167,14 @@ export default {
   249: { from: 'pin', heading: 254 },
   // Good Shepherd Parish at St. Stephen's Church
   250: { from: 'address', heading: 228 },
+  // Transfiguration of The Lord
+  253: { from: [30.01633, -90.06045], heading: 65, fov: 88 },
   // St. Louis Cathedral
   256: { from: 'pin', heading: 337 },
   // St. David
   258: { from: 'pin', heading: 284 },
+  // Divine Mercy
+  259: { from: [30.04352, -90.26919], heading: 174, fov: 40 },
   // Our Lady of Guadalupe
   261: { from: 'address', heading: 297 },
   // Our Lady of Lavang Mission
@@ -149,8 +191,12 @@ export default {
   283: { from: 'address', heading: 300 },
   // Mary, Help of Christians Church
   284: { from: 'pin', heading: 168 },
+  // St. John Paul II Church
+  285: { from: [29.92523, -90.21882], heading: 260, fov: 35 },
   // St. Josephine Bakhita
   286: { from: 'pin', heading: 22 },
   // St. Michael the Archangel Parish
   287: { from: 'pin', heading: 107 },
+  // St. Martin de Porres Parish
+  288: { from: [30.01633, -90.06045], heading: 65, fov: 88 },
 };

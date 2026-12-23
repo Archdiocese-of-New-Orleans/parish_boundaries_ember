@@ -42,16 +42,17 @@ export default class GoogleMapsService extends Service {
   async findPhoto({ id, lat, lng, address, city, state, zip }) {
     // Some addresses start with a label, such as "Church: 835 Melody Drive".
     const street = address.replace(/^\w+:\s*/, '');
-    const { from, heading } = CHURCH_PHOTOS[id];
+    const { from, heading, fov = 90 } = CHURCH_PHOTOS[id];
+    const places = {
+      pin: `${lat},${lng}`,
+      address: `${street}, ${city}, ${state} ${zip}`,
+    };
     const key = config.GOOGLE_MAPS_API_KEY;
     try {
       // This lookup is free. Only loading the photo itself counts.
       const response = await fetch(
         `${STREET_VIEW_URL}/metadata?${new URLSearchParams({
-          location:
-            from === 'pin'
-              ? `${lat},${lng}`
-              : `${street}, ${city}, ${state} ${zip}`,
+          location: places[from] ?? from.join(','),
           radius: 50,
           source: 'outdoor',
           key,
@@ -61,7 +62,7 @@ export default class GoogleMapsService extends Service {
       if (status !== 'OK') return null;
 
       return {
-        src: `${STREET_VIEW_URL}?${new URLSearchParams({ pano, heading, pitch: PITCH, size: '560x316', key })}`,
+        src: `${STREET_VIEW_URL}?${new URLSearchParams({ pano, heading, pitch: PITCH, fov, size: '560x316', key })}`,
         link: `https://www.google.com/maps/@?${new URLSearchParams({
           api: 1,
           map_action: 'pano',
@@ -69,6 +70,7 @@ export default class GoogleMapsService extends Service {
           viewpoint: `${location.lat},${location.lng}`,
           heading,
           pitch: PITCH,
+          fov,
         })}`,
       };
     } catch {
