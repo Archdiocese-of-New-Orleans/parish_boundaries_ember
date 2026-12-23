@@ -2,6 +2,7 @@ import { module, test } from 'qunit';
 import { setupRenderingTest } from 'parish-boundaries-ember/tests/helpers';
 import {
   fakeFeature,
+  fakeGroup,
   latLng,
   setupFakeGoogleMaps,
 } from 'parish-boundaries-ember/tests/helpers/fake-google-maps';
@@ -154,8 +155,8 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     await this.moveMap();
     const [parish, school, office] = this.google.markers;
     assert.strictEqual(parish.map, this.map);
-    assert.strictEqual(school.map, null);
-    assert.strictEqual(office.map, null);
+    assert.notOk(school.map);
+    assert.notOk(office.map);
 
     await click('#schools');
     await click('#offices');
@@ -190,6 +191,52 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.true(this.infoWindow.content.includes('7100 Jefferson Hwy'));
     assert.dom('.parish-card').doesNotExist();
     assert.strictEqual(this.infoWindow.anchor, marker);
+  });
+
+  test('clicking a group of pins zooms in to it, not to the shape under it', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const { onClusterClick } = this.google.groupPins;
+    const group = fakeGroup(this.google.markers, { lat: 0.01, lng: 0 });
+
+    onClusterClick({}, group);
+    this.parishes.trigger('click', { feature: fakeFeature({}, 0) });
+
+    assert.strictEqual(this.map.fittedTo, group.bounds);
+    assert.dom('.parish-card').doesNotExist();
+    assert.notOk(this.infoWindow.openedOn);
+  });
+
+  test('clicking a group in one place lists what is there', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const [, school, office] = this.google.markers;
+    const group = fakeGroup([school, office], { lat: 0, lng: 0.0005 });
+
+    this.google.groupPins.onClusterClick({}, group);
+
+    assert.strictEqual(this.map.fittedTo, undefined);
+    assert.strictEqual(this.infoWindow.anchor, group.marker);
+    const list = document.createElement('div');
+    list.innerHTML = this.infoWindow.content;
+    assert.dom('h2', list).hasText('2 places here');
+    assert.deepEqual(
+      [...list.querySelectorAll('a')].map((link) => link.textContent),
+      ['Chancery', 'St. Rita School'],
+    );
+  });
+
+  test('a group shows how many pins are in it', async function (assert) {
+    await this.renderMap();
+    const position = { lat: 29.95, lng: -90.07 };
+    const marker = this.google.groupPins.renderer.render({
+      count: 17,
+      position,
+    });
+
+    assert.dom(marker.content).hasText('17');
+    assert.strictEqual(marker.position, position);
+    assert.true(marker.title.includes('17 places'));
   });
 
   test('it says so when the locations cannot load', async function (assert) {

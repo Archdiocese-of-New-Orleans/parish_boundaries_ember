@@ -29,6 +29,12 @@ const RED = '#a3262a';
 
 const PERMISSION_DENIED = 1;
 
+// Pins closer than this many pixels are grouped. They are 45 pixels wide.
+const GROUP_RADIUS = 60;
+// Groups smaller than this many degrees (about 100 m) open as a list, because
+// zooming in can't separate places that share an address.
+const SAME_PLACE = 0.001;
+
 const NOTICES = {
   denied: {
     title: 'We can’t see your location',
@@ -214,6 +220,7 @@ export default class ParishBoundariesComponent extends Component {
   mapElement = null;
   geocoder = null;
   infoWindow = null;
+  pinGroups = null;
   deaneriesLayer = null;
   parishBoundariesLayer = null;
   markers = new Map();
@@ -257,6 +264,13 @@ export default class ParishBoundariesComponent extends Component {
 
     this.geocoder = new google.maps.Geocoder();
     this.infoWindow = new google.maps.InfoWindow();
+    this.pinGroups = this.googleMaps.groupPins({
+      map: this.map,
+      algorithmOptions: { radius: GROUP_RADIUS, maxZoom: 22 },
+      renderer: { render: createGroupMarker },
+      onClusterClick: (event, group) =>
+        this.whenPinClicked(() => this.openGroup(group)),
+    });
 
     this.map.addListener('bounds_changed', () => this.boundsChanged.perform());
 
@@ -377,27 +391,50 @@ export default class ParishBoundariesComponent extends Component {
 
   createMarker(location) {
     const marker = new google.maps.marker.AdvancedMarkerElement({
-      map: this.markerShouldShow(location) ? this.map : null,
       position: { lat: location.lat, lng: location.lng },
       content: location.iconImg,
     });
 
     marker.addListener('gmp-click', () => {
-      this._markerClicked = true;
-      this.infoWindow.setContent(`
-        <div class="text-center">
-          <h2><a href="https://nolacatholic.org/search?query=${encodeURIComponent(location.name)}" target="_blank">${location.name}</a></h2>
-          <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
-          <span>${location.city}, ${location.state} ${location.zip}</span></p>
-        </div>
-      `);
-      this.infoWindow.open(this.map, marker);
-      setTimeout(() => {
-        this._markerClicked = false;
-      }, 0);
+      this.whenPinClicked(() => {
+        this.infoWindow.setContent(`
+          <div class="text-center">
+            <h2>${nameLink(location)}</h2>
+            <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
+            <span>${location.city}, ${location.state} ${location.zip}</span></p>
+          </div>
+        `);
+        this.infoWindow.open(this.map, marker);
+      });
     });
 
     this.markers.set(location.id, marker);
+  }
+
+  // A click on a pin also reaches the shape under it, which must ignore it.
+  whenPinClicked(callback) {
+    this._markerClicked = true;
+    callback();
+    setTimeout(() => {
+      this._markerClicked = false;
+    }, 0);
+  }
+
+  openGroup({ bounds, marker, markers }) {
+    const { lat, lng } = bounds.toSpan().toJSON();
+    if (Math.max(lat, lng) > SAME_PLACE) {
+      this.infoWindow.close();
+      this.map.fitBounds(bounds);
+      return;
+    }
+    const names = this.locations
+      .filter(({ id }) => markers.includes(this.markers.get(id)))
+      .map((location) => `<li>${nameLink(location)}</li>`)
+      .sort();
+    this.infoWindow.setContent(
+      `<h2>${names.length} places here</h2><ul class="pin-list">${names.join('')}</ul>`,
+    );
+    this.infoWindow.open(this.map, marker);
   }
 
   markerShouldShow(location) {
@@ -414,12 +451,11 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   updateMarkerVisibility(type, visible) {
-    for (const [id, marker] of this.markers) {
-      const location = this.locations.find((l) => l.id === id);
-      if (location?.type === type) {
-        marker.map = visible ? this.map : null;
-      }
-    }
+    const markers = this.locations
+      .filter((location) => location.type === type)
+      .map(({ id }) => this.markers.get(id));
+    if (visible) this.pinGroups.addMarkers(markers);
+    else this.pinGroups.removeMarkers(markers);
   }
 
   // Never opens the browser's permission prompt: that waits until the visitor
@@ -557,6 +593,11 @@ export default class ParishBoundariesComponent extends Component {
     );
     newLocations.forEach((location) => this.createMarker(location));
     this.locations = this.locations.concat(newLocations);
+    this.pinGroups.addMarkers(
+      newLocations
+        .filter((location) => this.markerShouldShow(location))
+        .map(({ id }) => this.markers.get(id)),
+    );
     this.mapMessage = null;
   });
 
@@ -649,6 +690,22 @@ export default class ParishBoundariesComponent extends Component {
     this.updateMarkerVisibility('School', this.isSchoolsChecked);
     if (this.isSchoolsChecked) this.fetchLocations.perform();
   }
+}
+
+function createGroupMarker({ count, position }) {
+  const content = document.createElement('div');
+  content.className = 'pin-group';
+  content.textContent = count;
+  return new google.maps.marker.AdvancedMarkerElement({
+    position,
+    content,
+    title: `${count} places. Click to see them.`,
+    zIndex: 1,
+  });
+}
+
+function nameLink({ name }) {
+  return `<a href="https://nolacatholic.org/search?query=${encodeURIComponent(name)}" target="_blank">${name}</a>`;
 }
 
 // Within 150 km of the middle of the archdiocese, which reaches Grand Isle,
