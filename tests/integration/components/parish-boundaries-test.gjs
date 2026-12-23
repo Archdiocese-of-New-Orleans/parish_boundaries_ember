@@ -25,6 +25,9 @@ const LOCATIONS = [
   { id: '3', type: 'Office', name: 'Chancery', lat: 29.97, lng: -90.12 },
 ];
 
+const PIXEL =
+  'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+
 module('Integration | Component | parish-boundaries', function (hooks) {
   setupRenderingTest(hooks);
   setupFakeGoogleMaps(hooks);
@@ -187,10 +190,44 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       feature: fakeFeature({}, 0),
     });
 
-    assert.true(this.infoWindow.content.includes('St. Rita'));
-    assert.true(this.infoWindow.content.includes('7100 Jefferson Hwy'));
+    assert.dom('h2', this.infoWindow.content).includesText('St. Rita');
+    assert.dom('p', this.infoWindow.content).includesText('7100 Jefferson Hwy');
+    assert.dom('img', this.infoWindow.content).doesNotExist();
     assert.dom('.parish-card').doesNotExist();
     assert.strictEqual(this.infoWindow.anchor, marker);
+  });
+
+  test('a church popup shows its photo, unless the photo fails to load', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    this.google.hasPhoto = true;
+    this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
+
+    this.google.markers[0].trigger('gmp-click');
+    const { content } = this.infoWindow;
+    assert.dom('.pin-photo', content).exists('its space is there right away');
+    await waitUntil(() => content.querySelector('.pin-photo').href);
+
+    assert
+      .dom('.pin-photo', content)
+      .hasText('Look around in Street View')
+      .hasAttribute('href', 'https://example.com/look');
+
+    content.querySelector('img').dispatchEvent(new Event('error'));
+    assert.dom('.pin-photo', content).doesNotExist();
+    assert.dom('h2', content).includesText('St. Rita');
+  });
+
+  test('a church popup has no gap when Google has no photo', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    this.google.hasPhoto = true;
+
+    this.google.markers[0].trigger('gmp-click');
+    const { content } = this.infoWindow;
+    await waitUntil(() => !content.querySelector('.pin-photo'));
+
+    assert.dom('h2', content).includesText('St. Rita');
   });
 
   test('clicking a group of pins zooms in to it, not to the shape under it', async function (assert) {
