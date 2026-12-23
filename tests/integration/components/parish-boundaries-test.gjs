@@ -4,13 +4,7 @@ import {
   fakeFeature,
   setupFakeGoogleMaps,
 } from 'parish-boundaries-ember/tests/helpers/fake-google-maps';
-import {
-  click,
-  fillIn,
-  render,
-  triggerKeyEvent,
-  waitUntil,
-} from '@ember/test-helpers';
+import { click, fillIn, render, settled, waitUntil } from '@ember/test-helpers';
 import ParishBoundaries from 'parish-boundaries-ember/components/parish-boundaries';
 
 const LOCATIONS = [
@@ -43,6 +37,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     this.renderMap = async () => {
       await render(<template><ParishBoundaries /></template>);
       await waitUntil(() => this.google.layers.length === 2);
+      await settled();
       [this.map] = this.google.maps;
       [this.parishes, this.deaneries] = this.google.layers;
       [this.infoWindow] = this.google.infoWindows;
@@ -68,16 +63,17 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.deaneries.map, null);
   });
 
-  test('it toggles between parish boundaries and deaneries', async function (assert) {
+  test('it switches between parish boundaries and deaneries', async function (assert) {
     await this.renderMap();
-    assert.dom('button.link').hasText('Toggle Deaneries');
+    assert.dom('#show-parishes').isChecked();
 
-    await click('button.link');
+    await click('#show-deaneries');
+    assert.dom('#show-deaneries').isChecked();
     assert.strictEqual(this.parishes.map, null);
     assert.strictEqual(this.deaneries.map, this.map);
-    assert.dom('button.link').hasText('Toggle Parish Boundaries');
 
-    await click('button.link');
+    await click('#show-parishes');
+    assert.dom('#show-parishes').isChecked();
     assert.strictEqual(this.parishes.map, this.map);
     assert.strictEqual(this.deaneries.map, null);
   });
@@ -193,16 +189,42 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.infoWindow.anchor, marker);
   });
 
+  test('it says so when the locations cannot load', async function (assert) {
+    await this.renderMap();
+    this.owner.lookup('service:store').query = async () => {
+      throw new Error('offline');
+    };
+
+    await click('#schools');
+
+    assert.dom('.map-message').includesText('We couldn’t load');
+  });
+
+  test('it says so when the map cannot load', async function (assert) {
+    this.owner.lookup('service:google-maps').load = () =>
+      Promise.reject(new Error('blocked'));
+    await render(<template><ParishBoundaries /></template>);
+
+    assert.dom('.map-message').includesText('The map couldn’t load');
+    assert.dom('.search button').isDisabled();
+  });
+
   test('searching for an address moves the map there', async function (assert) {
     await this.renderMap();
     const position = { lat: 30.4, lng: -90.1 };
     this.google.geocodeResponse = {
-      results: [{ geometry: { location: position } }],
+      results: [
+        {
+          geometry: { location: position },
+          formatted_address: '7887 Walmsley Ave, New Orleans, LA 70125, USA',
+          types: ['street_address'],
+        },
+      ],
       status: 'OK',
     };
 
-    await fillIn('input.large', '7887 Walmsley Ave');
-    await click('button.large');
+    await fillIn('#address', '7887 Walmsley Ave');
+    await click('.search button');
 
     assert.deepEqual(this.google.geocodeRequests, [
       { address: '7887 Walmsley Ave, Louisiana' },
@@ -210,45 +232,97 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.map.center, position);
     assert.strictEqual(this.map.zoom, 14);
     assert.strictEqual(this.google.markers[0].position, position);
-    assert.dom().doesNotIncludeText('Searching...');
+    assert
+      .dom('[role="status"]')
+      .hasText('Showing 7887 Walmsley Ave, New Orleans, LA 70125, USA');
   });
 
-  test('pressing Enter searches for the address', async function (assert) {
+  test('a failed address search explains what to do', async function (assert) {
     await this.renderMap();
 
-    await fillIn('input.large', '7887 Walmsley Ave');
-    await triggerKeyEvent('input.large', 'keydown', 'A');
+    await click('.search button');
+    assert.dom('[role="status"]').includesText('Type an address');
     assert.strictEqual(this.google.geocodeRequests.length, 0);
 
-    await triggerKeyEvent('input.large', 'keydown', 'Enter');
-    assert.deepEqual(this.google.geocodeRequests, [
-      { address: '7887 Walmsley Ave, Louisiana' },
-    ]);
-  });
+    await fillIn('#address', 'nowhere');
+    await click('.search button');
+    assert.dom('[role="status"]').includesText('We couldn’t find that address');
 
-  test('a failed address search shows the status', async function (assert) {
-    await this.renderMap();
+    this.google.geocodeResponse = {
+      results: [{ types: ['administrative_area_level_1', 'political'] }],
+      status: 'OK',
+    };
+    await click('.search button');
+    assert.dom('[role="status"]').includesText('We couldn’t find that address');
 
-    await fillIn('input.large', 'nowhere');
-    await click('button.large');
-
-    assert.dom().includesText('ZERO_RESULTS');
+    this.google.geocodeResponse = { results: [], status: 'OVER_QUERY_LIMIT' };
+    await click('.search button');
+    assert.dom('[role="status"]').includesText('isn’t working right now');
     assert.strictEqual(this.google.markers.length, 0);
   });
 
-  test('it centers on a visitor in the New Orleans area', async function (assert) {
+  test('it only asks for a location when the visitor wants it', async function (assert) {
+    this.position = { latitude: 29.95, longitude: -90.07 };
+    await this.renderMap();
+    assert.strictEqual(this.locationRequests, 0);
+    assert.dom('.notice').doesNotExist();
+
+    await click('button.secondary');
+    assert.strictEqual(this.locationRequests, 1);
+    assert.deepEqual(this.map.center, { lat: 29.95, lng: -90.07 });
+    assert.deepEqual(this.google.markers[0].position, this.map.center);
+  });
+
+  test('it centers right away on a visitor who already allowed it', async function (assert) {
+    this.locationPermission = 'granted';
     this.position = { latitude: 29.95, longitude: -90.07 };
     await this.renderMap();
 
     assert.deepEqual(this.map.center, { lat: 29.95, lng: -90.07 });
   });
 
-  test('it ignores the position of a visitor far away', async function (assert) {
-    this.position = { latitude: 40.71, longitude: -74.01 };
+  test('it explains what to do when location is blocked', async function (assert) {
+    this.locationPermission = 'denied';
     await this.renderMap();
+    assert.dom('.notice').includesText('We can’t see your location');
+    assert.dom('.notice').includesText('typing your address');
 
-    assert.deepEqual(this.map.center, { lat: 29.987571, lng: -90.210292 });
+    await click('.notice-close');
+    assert.dom('.notice').doesNotExist();
+
+    this.locationError = 1;
+    await click('button.secondary');
+    assert.dom('.notice').includesText('set Location to Allow');
   });
+
+  test('it explains when the device cannot find a location', async function (assert) {
+    this.locationError = 2;
+    await this.renderMap();
+    await click('button.secondary');
+
+    assert.dom('.notice').includesText('We couldn’t find your location');
+  });
+
+  for (const [city, latitude, longitude, nearby] of [
+    ['Grand Isle', 29.236, -89.987, true],
+    ['Bogalusa', 30.791, -89.849, true],
+    ['Houston', 29.76, -95.37, false],
+    ['Chicago', 41.88, -87.63, false],
+  ]) {
+    test(`a visitor in ${city} is ${nearby ? 'nearby' : 'outside the area'}`, async function (assert) {
+      this.position = { latitude, longitude };
+      await this.renderMap();
+      await click('button.secondary');
+
+      assert.dom('.notice').exists({ count: nearby ? 0 : 1 });
+      assert.deepEqual(
+        this.map.center,
+        nearby
+          ? { lat: latitude, lng: longitude }
+          : { lat: 29.987571, lng: -90.210292 },
+      );
+    });
+  }
 
   test('the boundary files it loads are valid', async function (assert) {
     await this.renderMap();
