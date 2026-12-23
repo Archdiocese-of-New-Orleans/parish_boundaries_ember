@@ -25,8 +25,12 @@ export default {
   153: { from: 'address', heading: 260 },
   // Holy Family - Franklinton
   154: { from: 'address', heading: 261 },
+  // Holy Family - Luling
+  155: { from: [29.90785, -90.35065], heading: 91, fov: 82 },
   // St. Katharine Drexel
   156: { from: [29.93209, -90.09337], heading: 72, fov: 58 },
+  // Holy Name of Jesus
+  158: { from: [29.93409, -90.12217], heading: 20, fov: 90 },
   // Holy Name of Mary
   159: { from: 'pin', heading: 169 },
   // Holy Spirit (Algiers)
@@ -39,10 +43,18 @@ export default {
   164: { from: 'address', heading: 91 },
   // Mary Queen of Vietnam
   165: { from: [30.04023, -89.919], heading: 357, fov: 78 },
+  // Most Holy Trinity
+  167: { from: [30.41183, -90.07241], heading: 283, fov: 51 },
+  // Our Lady of Divine Providence
+  168: { from: [29.98741, -90.22646], heading: 343, fov: 84 },
+  // Our Lady of Grace
+  169: { from: [30.05044, -90.53158], heading: 38, fov: 45 },
   // Our Lady of Lourdes - Slidell
   170: { from: 'pin', heading: 116 },
   // Our Lady of Perpetual Help - Belle Chasse
   171: { from: 'pin', heading: 204 },
+  // Our Lady of Perpetual Help - Kenner
+  172: { from: [29.97541, -90.24743], heading: 73, fov: 69 },
   // Our Lady of Prompt Succor - Chalmette
   173: { from: 'address', heading: 294 },
   // Our Lady of Prompt Succor, Westwego – Holy Guardian Angels Mission, Bridge City
@@ -55,16 +67,24 @@ export default {
   177: { from: 'address', heading: 299 },
   // Our Lady of The Rosary
   178: { from: 'pin', heading: 206 },
+  // Resurrection of Our Lord
+  180: { from: [30.02328, -89.97187], heading: 304, fov: 65 },
   // Sacred Heart
   181: { from: 'address', heading: 213 },
   // Sacred Heart of Jesus
   182: { from: 'pin', heading: 278 },
   // St. Agnes
   183: { from: 'address', heading: 185 },
+  // St. Bernard
+  184: { from: [29.86706, -89.81842], heading: 35, fov: 35 },
   // St. Genevieve
   185: { from: 'address', heading: 264 },
   // St. Margaret Mary
   187: { from: 'address', heading: 88 },
+  // St. Agnes le Thi Thanh
+  188: { from: [29.89135, -90.12346], heading: 189, fov: 38 },
+  // St. Alphonsus
+  189: { from: [29.92938, -90.07517], heading: 80, fov: 62 },
   // St. Andrew The Apostle
   190: { from: 'address', heading: 267 },
   // St. Angela Merici
@@ -75,6 +95,10 @@ export default {
   193: { from: 'pin', heading: 278 },
   // St. Anthony, Gretna
   194: { from: 'address', heading: 33 },
+  // St. Anthony, Lafitte – St. Pius X Mission, Crown Point
+  195: { from: [29.7347, -90.12568], heading: 45, fov: 39 },
+  // St. Anthony of Padua - Luling
+  196: { from: [29.92054, -90.36781], heading: 302, fov: 40 },
   // St. Anthony of Padua - New Orleans
   197: { from: 'address', heading: 229 },
   // St. Augustine
@@ -111,6 +135,8 @@ export default {
   213: { from: 'address', heading: 177 },
   // St. Jane de Chantal, Abita Springs – St. Michael the Archangel Mission, Bush
   214: { from: 'address', heading: 96 },
+  // St. Jerome
+  215: { from: [30.0156, -90.23331], heading: 12, fov: 86 },
   // St. Joan of Arc
   217: { from: 'pin', heading: 104 },
   // Blessed Sacrament - St. Joan of Arc
@@ -131,6 +157,8 @@ export default {
   225: { from: 'address', heading: 207 },
   // St. Joseph The Worker
   226: { from: 'pin', heading: 84 },
+  // Our Lady of Lourdes - Violet
+  227: { from: [29.90538, -89.894], heading: 288, fov: 35 },
   // St. Raymond-St. Leo the Great
   228: { from: 'address', heading: 258 },
   // St. Louis King of France
@@ -149,12 +177,16 @@ export default {
   237: { from: 'pin', heading: 170 },
   // St. Patrick, Port Sulphur-St. Ann Mission, Empire
   238: { from: 'pin', heading: 131 },
+  // St. Paul The Apostle
+  239: { from: [30.01128, -90.00771], heading: 218, fov: 70 },
   // St. Peter, Covington
   240: { from: 'pin', heading: 219 },
   // St. Peter
   241: { from: 'address', heading: 267 },
   // St. Peter Claver
   242: { from: 'pin', heading: 38 },
+  // Sts. Peter And Paul
+  243: { from: [30.38621, -89.75783], heading: 13, fov: 69 },
   // St. Philip Neri
   244: { from: 'pin', heading: 183 },
   // St. Pius X - New Orleans
@@ -169,6 +201,8 @@ export default {
   250: { from: 'address', heading: 228 },
   // Transfiguration of The Lord
   253: { from: [30.01633, -90.06045], heading: 65, fov: 88 },
+  // Catholic Center at Tulane University
+  254: { from: [29.94057, -90.12225], heading: 281, fov: 42 },
   // St. Louis Cathedral
   256: { from: 'pin', heading: 337 },
   // St. David
