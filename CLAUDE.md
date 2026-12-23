@@ -14,6 +14,7 @@ npm run lint:fix       # Auto-fix lint issues
 ```
 
 Run a single test file:
+
 ```bash
 npx ember test --filter "unit:models/location"
 ```
@@ -35,6 +36,7 @@ This is a **single-page Ember app (Vite + Embroider)** — all UI logic lives in
 ## Environment Setup
 
 Requires a `.env` file in the project root:
+
 ```
 GOOGLE_MAPS_API_KEY=<key>
 GOOGLE_MAP_ID=<id>

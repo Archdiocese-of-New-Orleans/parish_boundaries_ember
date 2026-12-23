@@ -1,0 +1,135 @@
+// Stands in for the Google Maps API so tests never load the real one. Every
+// object the component creates is recorded so a test can inspect it.
+export function setupFakeGoogleMaps(hooks) {
+  hooks.beforeEach(function () {
+    const created = {
+      maps: [],
+      layers: [],
+      markers: [],
+      infoWindows: [],
+      geocodeResponse: { results: [], status: 'ZERO_RESULTS' },
+      geocodeRequests: [],
+    };
+
+    class Evented {
+      listeners = {};
+      addListener(name, callback) {
+        this.listeners[name] = callback;
+      }
+      trigger(name, event) {
+        return this.listeners[name](event);
+      }
+    }
+
+    class FakeMap extends Evented {
+      constructor(element, options) {
+        super();
+        this.center = options.center;
+        this.zoom = options.zoom;
+        created.maps.push(this);
+      }
+      setCenter(center) {
+        this.center = center;
+      }
+      setZoom(zoom) {
+        this.zoom = zoom;
+      }
+      getCenter() {
+        return latLng(this.center);
+      }
+      getBounds() {
+        const { lat, lng } = this.center;
+        return {
+          getCenter: () => latLng(this.center),
+          getNorthEast: () => latLng({ lat: lat + 0.1, lng: lng + 0.1 }),
+        };
+      }
+    }
+
+    class FakeData extends Evented {
+      constructor({ map }) {
+        super();
+        this.map = map;
+        created.layers.push(this);
+      }
+      loadGeoJson(url) {
+        this.url = url;
+      }
+      setStyle(style) {
+        this.style = style;
+      }
+      setMap(map) {
+        this.map = map;
+      }
+    }
+
+    class FakeInfoWindow {
+      constructor() {
+        created.infoWindows.push(this);
+      }
+      setContent(content) {
+        this.content = content;
+      }
+      setPosition(position) {
+        this.position = position;
+      }
+      open(map, anchor) {
+        this.openedOn = map;
+        this.anchor = anchor;
+      }
+    }
+
+    class FakeMarker extends Evented {
+      constructor(options) {
+        super();
+        Object.assign(this, options);
+        created.markers.push(this);
+      }
+    }
+
+    class FakeGeocoder {
+      geocode(request, callback) {
+        created.geocodeRequests.push(request);
+        const { results, status } = created.geocodeResponse;
+        callback(results, status);
+      }
+    }
+
+    this.originalGoogle = window.google;
+    window.google = {
+      maps: {
+        Map: FakeMap,
+        Data: FakeData,
+        InfoWindow: FakeInfoWindow,
+        Geocoder: FakeGeocoder,
+        marker: { AdvancedMarkerElement: FakeMarker },
+      },
+    };
+    this.owner.lookup('service:google-maps').load = () => Promise.resolve();
+    this.google = created;
+
+    // The browser's own location must not affect the tests.
+    this.position = null;
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: {
+        getCurrentPosition: (success) => {
+          if (this.position) success({ coords: this.position });
+        },
+      },
+    });
+  });
+
+  hooks.afterEach(function () {
+    window.google = this.originalGoogle;
+    delete navigator.geolocation;
+  });
+}
+
+export function fakeFeature(properties) {
+  return { getProperty: (name) => properties[name] };
+}
+
+function latLng({ lat, lng }) {
+  return { lat: () => lat, lng: () => lng };
+}

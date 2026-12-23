@@ -28,7 +28,6 @@ module.exports = function (environment) {
   ENV.GOOGLE_MAP_ID = process.env.GOOGLE_MAP_ID;
   ENV.GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 
-
   if (environment === 'development') {
     // ENV.APP.LOG_RESOLVER = true;
     // ENV.APP.LOG_ACTIVE_GENERATION = true;
