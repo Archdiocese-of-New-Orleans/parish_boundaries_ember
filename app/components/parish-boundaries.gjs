@@ -17,8 +17,8 @@ export default class ParishBoundariesComponent extends Component {
       placeholder="Enter an address or place"
       autocomplete
       class="large"
-      {{on "keyup" this.addressChanged}}
-      {{on "enter" this.geoCodeAddress}}
+      {{on "input" this.addressChanged}}
+      {{on "keydown" this.searchOnEnter}}
     />
     <button type="button" class="large" {{on "click" this.geoCodeAddress}}>
       Search
@@ -288,6 +288,11 @@ export default class ParishBoundariesComponent extends Component {
   @action
   addressChanged(e) {
     this.address = e.target.value;
+  }
+
+  @action
+  searchOnEnter(e) {
+    if (e.key === 'Enter') this.geoCodeAddress();
   }
 
   @action

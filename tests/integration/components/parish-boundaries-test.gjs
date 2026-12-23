@@ -202,7 +202,6 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     };
 
     await fillIn('input.large', '7887 Walmsley Ave');
-    await triggerKeyEvent('input.large', 'keyup', 'E');
     await click('button.large');
 
     assert.deepEqual(this.google.geocodeRequests, [
@@ -214,11 +213,23 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom().doesNotIncludeText('Searching...');
   });
 
+  test('pressing Enter searches for the address', async function (assert) {
+    await this.renderMap();
+
+    await fillIn('input.large', '7887 Walmsley Ave');
+    await triggerKeyEvent('input.large', 'keydown', 'A');
+    assert.strictEqual(this.google.geocodeRequests.length, 0);
+
+    await triggerKeyEvent('input.large', 'keydown', 'Enter');
+    assert.deepEqual(this.google.geocodeRequests, [
+      { address: '7887 Walmsley Ave, Louisiana' },
+    ]);
+  });
+
   test('a failed address search shows the status', async function (assert) {
     await this.renderMap();
 
     await fillIn('input.large', 'nowhere');
-    await triggerKeyEvent('input.large', 'keyup', 'E');
     await click('button.large');
 
     assert.dom().includesText('ZERO_RESULTS');
