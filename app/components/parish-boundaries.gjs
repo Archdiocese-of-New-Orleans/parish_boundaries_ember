@@ -561,7 +561,9 @@ export default class ParishBoundariesComponent extends Component {
       this.currentPositionMarker.position = position;
     } else {
       this.currentPositionMarker = new google.maps.marker.AdvancedMarkerElement(
-        { map: this.map, position },
+        // Behind the church pins, so they can still be clicked. Google gives
+        // those a zIndex from their place on the screen, which can be negative.
+        { map: this.map, position, zIndex: -100000 },
       );
     }
     // On phones the map sits below the search box.
