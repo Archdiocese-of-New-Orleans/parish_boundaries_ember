@@ -1,5 +1,6 @@
 import Service from '@ember/service';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
+import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import config from '../config/environment';
 
 export default class GoogleMapsService extends Service {
@@ -15,5 +16,10 @@ export default class GoogleMapsService extends Service {
       ]);
     }
     return this._promise;
+  }
+
+  // Shows pins that would overlap as one numbered circle.
+  groupPins(options) {
+    return new MarkerClusterer(options);
   }
 }

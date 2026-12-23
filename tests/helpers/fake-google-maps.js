@@ -6,6 +6,7 @@ export function setupFakeGoogleMaps(hooks) {
       maps: [],
       layers: [],
       markers: [],
+      groupPins: null,
       infoWindows: [],
       geocodeResponse: { results: [], status: 'ZERO_RESULTS' },
       geocodeRequests: [],
@@ -33,6 +34,9 @@ export function setupFakeGoogleMaps(hooks) {
       }
       setZoom(zoom) {
         this.zoom = zoom;
+      }
+      fitBounds(bounds) {
+        this.fittedTo = bounds;
       }
       getCenter() {
         return latLng(this.center);
@@ -111,7 +115,15 @@ export function setupFakeGoogleMaps(hooks) {
         marker: { AdvancedMarkerElement: FakeMarker },
       },
     };
-    this.owner.lookup('service:google-maps').load = () => Promise.resolve();
+    const googleMaps = this.owner.lookup('service:google-maps');
+    googleMaps.load = () => Promise.resolve();
+    // Shows every pin on its own; a test can call the options to make a group.
+    googleMaps.groupPins = (options) => {
+      created.groupPins = options;
+      const show = (map) => (markers) =>
+        markers.forEach((marker) => (marker.map = map));
+      return { addMarkers: show(options.map), removeMarkers: show(null) };
+    };
     this.google = created;
 
     // The browser's own location must not affect the tests.
@@ -144,6 +156,14 @@ export function setupFakeGoogleMaps(hooks) {
 
 export function fakeFeature(properties, id) {
   return { getProperty: (name) => properties[name], getId: () => id };
+}
+
+export function fakeGroup(markers, span) {
+  return {
+    markers,
+    marker: {},
+    bounds: { toSpan: () => ({ toJSON: () => span }) },
+  };
 }
 
 export function latLng({ lat, lng }) {
