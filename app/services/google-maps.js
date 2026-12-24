@@ -42,7 +42,7 @@ export default class GoogleMapsService extends Service {
   async findPhoto({ id, lat, lng, address, city, state, zip }) {
     // Some addresses start with a label, such as "Church: 835 Melody Drive".
     const street = address.replace(/^\w+:\s*/, '');
-    const { from, heading, fov = 90 } = CHURCH_PHOTOS[id];
+    const { from, heading, fov = 90, pitch = PITCH } = CHURCH_PHOTOS[id];
     const places = {
       pin: `${lat},${lng}`,
       address: `${street}, ${city}, ${state} ${zip}`,
@@ -62,14 +62,14 @@ export default class GoogleMapsService extends Service {
       if (status !== 'OK') return null;
 
       return {
-        src: `${STREET_VIEW_URL}?${new URLSearchParams({ pano, heading, pitch: PITCH, fov, size: '560x316', key })}`,
+        src: `${STREET_VIEW_URL}?${new URLSearchParams({ pano, heading, pitch, fov, size: '560x316', key })}`,
         link: `https://www.google.com/maps/@?${new URLSearchParams({
           api: 1,
           map_action: 'pano',
           pano,
           viewpoint: `${location.lat},${location.lng}`,
           heading,
-          pitch: PITCH,
+          pitch,
           fov,
         })}`,
       };

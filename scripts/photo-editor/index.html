@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Church photos</title>
+    <style>
+      body { font: 16px system-ui, sans-serif; max-width: 1240px; margin: 16px auto; padding: 0 16px; }
+      h1 { font-size: 22px; margin: 8px 0 2px; }
+      h2 { font-size: 15px; margin: 0 0 6px; }
+      p { margin: 4px 0; }
+      select, button { font: inherit; padding: 6px 12px; }
+      .views { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; }
+      .box { width: 560px; height: 316px; background: #e8e8ee; }
+      img.box { display: block; object-fit: contain; }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+      .primary { background: #43498e; color: white; border: 0; border-radius: 4px; }
+      #message { min-height: 24px; font-weight: bold; }
+    </style>
+  </head>
+  <body>
+    <label>Church <select id="list"></select></label>
+    <span id="progress"></span>
+    <h1 id="name"></h1>
+    <p id="address"></p>
+    <div class="views">
+      <div>
+        <h2>What the site shows</h2>
+        <img id="current" class="box" alt="" />
+      </div>
+      <div>
+        <h2>Drag to look around, scroll to zoom, click the arrows to move</h2>
+        <div id="pano" class="box"></div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="back">Back</button>
+      <button id="save" class="primary">Save and next</button>
+      <button id="skip">Skip</button>
+      <button id="preview">Preview</button>
+      <button id="reset">Start over</button>
+      <button id="remove">No photo for this church</button>
+      <a id="maps" target="_blank" rel="noopener">Open in Google Maps</a>
+    </div>
+    <p id="message" role="status"></p>
+
+    <script type="module">
+      const $ = (id) => document.getElementById(id);
+      const STATIC = 'https://maps.googleapis.com/maps/api/streetview';
+      const { key, churches, photos } = await (await fetch('/data')).json();
+
+      await new Promise((resolve) => {
+        window.ready = resolve;
+        const script = document.createElement('script');
+        script.src = `https://maps.googleapis.com/maps/api/js?${new URLSearchParams({ key, callback: 'ready' })}`;
+        document.head.append(script);
+      });
+      // One panorama for the whole list: Google charges for each one created.
+      const panorama = new google.maps.StreetViewPanorama($('pano'), {
+        fullscreenControl: false,
+        addressControl: false,
+        motionTracking: false,
+      });
+
+      const done = new Set(JSON.parse(localStorage.getItem('reviewed') ?? '[]'));
+      let index = Math.max(0, churches.findIndex((c) => !done.has(c.id)));
+      // What was loaded for this church, to tell whether the camera moved.
+      let start = null;
+      let unmatched = null;
+      let turn = 0;
+
+      const say = (text) => ($('message').textContent = text);
+
+      function addressOf({ address, city, state, zip }) {
+        return `${address.replace(/^\w+:\s*/, '')}, ${city}, ${state} ${zip}`;
+      }
+
+      // The same free lookup the site does.
+      async function lookUp(place, radius = 50) {
+        const query = new URLSearchParams({ location: place, radius, source: 'outdoor', key });
+        const found = await (await fetch(`${STATIC}/metadata?${query}`)).json();
+        return found.status === 'OK' ? found : null;
+      }
+
+      function bearing(from, to) {
+        const east = (to.lng - from.lng) * Math.cos((from.lat * Math.PI) / 180);
+        const north = to.lat - from.lat;
+        return Math.round((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+      }
+
+      function still({ pano, heading, pitch, fov }) {
+        return `${STATIC}?${new URLSearchParams({ pano, heading, pitch, fov, size: '560x316', key })}`;
+      }
+
+      // The panorama's zoom and a photo's width in degrees, so both show the same.
+      const fovAt = (zoom) => Math.round((Math.atan(2 ** (1 - zoom)) * 360) / Math.PI);
+      const zoomFor = (fov) => 1 - Math.log2(Math.tan((fov * Math.PI) / 360));
+
+      // The view on screen now.
+      function view() {
+        const { heading, pitch } = panorama.getPov();
+        return {
+          pano: panorama.getPano(),
+          heading: ((Math.round(heading) % 360) + 360) % 360,
+          pitch: Math.round(pitch),
+          fov: Math.min(120, Math.max(10, fovAt(panorama.getZoom()))),
+        };
+      }
+
+      function look({ pano, heading, pitch, fov }) {
+        panorama.setPano(pano);
+        panorama.setPov({ heading, pitch });
+        panorama.setZoom(zoomFor(fov));
+      }
+
+      function remember(id) {
+        done.add(id);
+        localStorage.setItem('reviewed', JSON.stringify([...done]));
+      }
+
+      function fillList() {
+        $('list').replaceChildren(
+          ...churches.map((church, i) => {
+            const marks = `${done.has(church.id) ? '✓ ' : ''}${photos[church.id] ? '' : '(no photo) '}`;
+            return new Option(`${marks}${church.name}`, i);
+          }),
+        );
+        $('list').value = index;
+        const count = Object.keys(photos).length;
+        $('progress').textContent = ` ${done.size} of ${churches.length} reviewed, ${count} with a photo`;
+      }
+
+      async function show(i) {
+        index = (i + churches.length) % churches.length;
+        const mine = ++turn;
+        const church = churches[index];
+        const entry = photos[church.id];
+        start = unmatched = null;
+        fillList();
+        say('Loading…');
+        $('name').textContent = church.name;
+        $('address').textContent = addressOf(church);
+        $('current').removeAttribute('src');
+        $('maps').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addressOf(church))}`;
+
+        const pin = `${church.lat},${church.lng}`;
+        const places = { pin, address: addressOf(church) };
+        let found = entry && (await lookUp(places[entry.from] ?? entry.from.join(',')));
+        const saved = Boolean(found);
+        found ??= await lookUp(pin, 200);
+        if (mine !== turn) return;
+        if (!found) return say('Google has no Street View within 200 meters of the pin.');
+
+        start = {
+          pano: found.pano_id,
+          from: saved ? entry.from : null,
+          heading: saved ? entry.heading : bearing(found.location, church),
+          pitch: (saved ? entry.pitch : null) ?? 8,
+          fov: (saved && entry.fov) || 90,
+        };
+        look(start);
+        if (saved) $('current').src = still(start);
+        say(saved ? '' : 'No photo yet. The view starts near the pin, facing it.');
+      }
+
+      $('save').onclick = async () => {
+        if (!start) return say('There is no view to save.');
+        const church = churches[index];
+        const now = view();
+        let from = now.pano === start.pano ? start.from : null;
+        if (!from) {
+          const spot = panorama.getPosition();
+          from = [Number(spot.lat().toFixed(6)), Number(spot.lng().toFixed(6))];
+          // The site finds the picture by place, so check it gets this one.
+          const found = await lookUp(from.join(','));
+          if (found?.pano_id !== now.pano && unmatched !== now.pano) {
+            unmatched = now.pano;
+            if (found) $('current').src = still({ ...now, pano: found.pano_id });
+            return say('The site would get a different picture here, shown on the left. Move a step, or press Save again to accept it.');
+          }
+        }
+        const { heading, pitch, fov } = now;
+        await write(church, { from, heading, pitch, fov });
+      };
+
+      async function write(church, photo) {
+        const response = await fetch('/save', {
+          method: 'POST',
+          body: JSON.stringify({ id: church.id, photo }),
+        });
+        if (!response.ok) return say(`Not saved: ${await response.text()}`);
+        if (photo) photos[church.id] = photo;
+        else delete photos[church.id];
+        remember(church.id);
+        await show(index + 1);
+      }
+
+      $('remove').onclick = () => write(churches[index], null);
+      $('skip').onclick = () => show(index + 1);
+      $('back').onclick = () => show(index - 1);
+      $('reset').onclick = () => start && look(start);
+      $('preview').onclick = () => start && ($('current').src = still(view()));
+      $('list').onchange = () => show(Number($('list').value));
+
+      await show(index);
+    </script>
+  </body>
+</html>
