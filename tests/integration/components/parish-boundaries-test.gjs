@@ -353,6 +353,71 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       );
   });
 
+  test('the card shows a photo of the church at the visitor’s location', async function (assert) {
+    this.google.hasPhoto = true;
+    this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
+    this.position = { latitude: 29.95, longitude: -90.2 };
+    await this.renderMap();
+    await click('button.secondary');
+    await waitUntil(
+      () => document.querySelector('.parish-card .pin-photo')?.href,
+    );
+
+    assert.dom('.parish-card .pin-photo').exists({ count: 1 });
+    assert
+      .dom('.parish-card .pin-photo')
+      .hasText('Look around in Street View')
+      .hasAttribute('href', 'https://example.com/look');
+    assert.dom('.parish-card img').hasAttribute('src', PIXEL);
+
+    await click('.parish-card button');
+    assert.dom('.pin-photo').doesNotExist();
+  });
+
+  test('the card has no photo of a church without one', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert.dom('.parish-card').includesText('Harahan, LA 70123');
+    assert.dom('.parish-card img').doesNotExist();
+  });
+
+  // Finds the visitor on a screen of the given kind, with the middle of the map,
+  // where the marker is, below the top of the card.
+  async function locateUnderCard(context, phone) {
+    const { matchMedia } = window;
+    window.matchMedia = () => ({ matches: phone });
+    try {
+      context.position = { latitude: 29.95, longitude: -90.2 };
+      await context.renderMap();
+      document.querySelector('.parish-map').getBoundingClientRect = () => ({
+        top: window.innerHeight,
+        height: 400,
+      });
+      await click('button.secondary');
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  }
+
+  test('on a phone the map moves so the card does not hide the visitor', async function (assert) {
+    await locateUnderCard(this, true);
+
+    assert.dom('.parish-card').includesText('Harahan');
+    assert.true(this.map.pannedBy.y > 0);
+  });
+
+  test('on a computer the map stays on the visitor', async function (assert) {
+    await locateUnderCard(this, false);
+
+    assert.dom('.parish-card').includesText('Harahan');
+    assert.strictEqual(this.map.pannedBy, undefined);
+  });
+
   test('it does not name a parish for a whole city or outside every boundary', async function (assert) {
     await this.renderMap();
     await this.searchFor('70433', {

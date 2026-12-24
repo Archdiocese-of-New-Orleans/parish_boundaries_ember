@@ -1,6 +1,6 @@
 // Churches whose Street View photo was checked by eye on December 23, 2026, keyed
 // by location ID. The rest had no photo, or one of a neighbor’s house, a parking lot
-// or trees, so their popups don’t show one.
+// or trees, so no photo is shown for them.
 //
 // "from" is where Google looks for the photo: the map pin, the street address or
 // the exact coordinates of a camera spot with a better view.
