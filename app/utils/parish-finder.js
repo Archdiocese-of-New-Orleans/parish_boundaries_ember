@@ -1,3 +1,23 @@
+import FINDER_IDS from './parish-finder-ids';
+
+const FINDER = 'https://nolacatholic.org/parishfinder';
+const SEARCH = 'https://nolacatholic.org/search';
+
+// Where to read more about a place. For a parish, its own panel on the Parish
+// Finder, which opens for the number after the #. `church` may be missing when
+// all that is known is the name on the boundary.
+export function parishInfoUrl(name, church) {
+  const isParish = !church || church.type === 'Parish';
+  const finderId = isParish ? FINDER_IDS[church?.id] : null;
+  if (finderId) return `${FINDER}#${finderId}`;
+
+  // A parish not in the list yet gets the Finder's list, filtered by name.
+  const page = isParish && finderId !== null ? FINDER : SEARCH;
+  // The Finder wants every word to match, and its names often lack "Parish".
+  const query = page === FINDER ? name.replace(/ Parish$/, '') : name;
+  return `${page}?query=${encodeURIComponent(query)}`;
+}
+
 // The GeoJSON shape that contains a position, if any.
 export function findBoundary(features, position) {
   return features.find((feature) => contains(feature, position));

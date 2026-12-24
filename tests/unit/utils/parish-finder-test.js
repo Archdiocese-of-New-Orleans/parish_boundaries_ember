@@ -2,6 +2,7 @@ import { module, test } from 'qunit';
 import {
   findBoundary,
   findChurch,
+  parishInfoUrl,
 } from 'parish-boundaries-ember/utils/parish-finder';
 
 function square(name, west, south, size = 1) {
@@ -99,5 +100,35 @@ module('Unit | Utility | parish-finder', function () {
 
     assert.strictEqual(findChurch(feature, [other, far]), undefined);
     assert.strictEqual(findChurch(feature, [far, beside]), beside);
+  });
+
+  test('parishInfoUrl opens a listed parish on the Parish Finder', function (assert) {
+    assert.strictEqual(
+      parishInfoUrl('Annunciation', { id: '150', type: 'Parish' }),
+      'https://nolacatholic.org/parishfinder#20059',
+    );
+  });
+
+  test('parishInfoUrl filters the Parish Finder for a parish with no number', function (assert) {
+    const url = 'https://nolacatholic.org/parishfinder?query=St.%20Jude';
+
+    assert.strictEqual(
+      parishInfoUrl('St. Jude', { id: '999999', type: 'Parish' }),
+      url,
+    );
+    assert.strictEqual(parishInfoUrl('St. Jude Parish'), url);
+  });
+
+  test('parishInfoUrl searches the site for anything the Parish Finder lacks', function (assert) {
+    const search = 'https://nolacatholic.org/search?query=';
+
+    assert.strictEqual(
+      parishInfoUrl('Chancery', { id: '150', type: 'Office' }),
+      `${search}Chancery`,
+    );
+    assert.strictEqual(
+      parishInfoUrl('St. Michael', { id: '287', type: 'Parish' }),
+      `${search}St.%20Michael`,
+    );
   });
 });

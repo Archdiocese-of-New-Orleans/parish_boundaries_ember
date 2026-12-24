@@ -7,7 +7,11 @@ import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { on } from '@ember/modifier';
 import AddressSearch from './address-search';
-import { findBoundary, findChurch } from '../utils/parish-finder';
+import {
+  findBoundary,
+  findChurch,
+  parishInfoUrl,
+} from '../utils/parish-finder';
 
 const HOW_TO_ALLOW =
   'To use your location instead, open the site settings in your browser (usually the icon beside the web address), set Location to Allow, then reload this page.';
@@ -411,7 +415,7 @@ export default class ParishBoundariesComponent extends Component {
 
   get parishInfoUrl() {
     const name = this.church?.name ?? this.selected.boundary.properties.name;
-    return `https://nolacatholic.org/search?query=${encodeURIComponent(name)}`;
+    return parishInfoUrl(name, this.church);
   }
 
   createMarker(location) {
@@ -766,8 +770,8 @@ function createGroupMarker({ count, position }) {
   });
 }
 
-function nameLink({ name }) {
-  return `<a href="https://nolacatholic.org/search?query=${encodeURIComponent(name)}" target="_blank">${name}</a>`;
+function nameLink(location) {
+  return `<a href="${parishInfoUrl(location.name, location)}" target="_blank">${location.name}</a>`;
 }
 
 // Within 150 km of the middle of the archdiocese, which reaches Grand Isle,
