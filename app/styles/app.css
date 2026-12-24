@@ -513,6 +513,12 @@ button.notice-close {
   margin: 0;
 }
 
+.parish-card .pin-photo {
+  width: 100%;
+  max-width: 360px;
+  margin-bottom: 10px;
+}
+
 .parish-card .parish-card-intro {
   margin-right: 32px;
 }
@@ -536,7 +542,7 @@ button.notice-close {
     bottom: calc(8px + env(safe-area-inset-bottom));
     left: 8px;
     z-index: 2;
-    max-height: 45vh;
+    max-height: 50vh;
     margin: 0;
     overflow-y: auto;
     box-shadow: 0 2px 12px rgb(0 0 0 / 40%);

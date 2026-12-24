@@ -30,6 +30,9 @@ const RED = '#a3262a';
 
 const PERMISSION_DENIED = 1;
 
+// Introduces the card of a parish clicked on the map, which has no marker.
+const CLICKED = 'Selected parish';
+
 // Pins closer than this many pixels are grouped. They are 45 pixels wide.
 const GROUP_RADIUS = 60;
 // Groups smaller than this many degrees (about 100 m) open as a list, because
@@ -109,16 +112,7 @@ export default class ParishBoundariesComponent extends Component {
             <p class="parish-card-intro">{{this.selected.intro}}</p>
             <h2>{{this.selected.boundary.properties.name}}</h2>
             {{#if this.church}}
-              <p>
-                {{this.church.name}}<br />
-                {{this.church.address}}<br />
-                {{#if this.church.address_2}}
-                  {{this.church.address_2}}<br />
-                {{/if}}
-                {{this.church.city}},
-                {{this.church.state}}
-                {{this.church.zip}}
-              </p>
+              <div {{this.cardPhoto this.church}}></div>
             {{/if}}
             <p class="parish-card-links">
               {{#if this.church}}
@@ -134,6 +128,18 @@ export default class ParishBoundariesComponent extends Component {
                 rel="noopener noreferrer"
               >Parish information</a>
             </p>
+            {{#if this.church}}
+              <p>
+                {{this.church.name}}<br />
+                {{this.church.address}}<br />
+                {{#if this.church.address_2}}
+                  {{this.church.address_2}}<br />
+                {{/if}}
+                {{this.church.city}},
+                {{this.church.state}}
+                {{this.church.zip}}
+              </p>
+            {{/if}}
             <button
               type="button"
               class="notice-close"
@@ -240,6 +246,31 @@ export default class ParishBoundariesComponent extends Component {
     this.setupMap(element);
   });
 
+  cardPhoto = modifier((element, [church]) => {
+    this.addPhoto(element, church);
+    this.uncoverMarker(element.closest('.parish-card'));
+    return () => element.replaceChildren();
+  });
+
+  // On phones the card is over the bottom of the map. Moves the map so the card
+  // doesn’t hide the marker for the visitor or for the address searched.
+  uncoverMarker(card) {
+    const { intro } = this.selected;
+    if (intro === CLICKED || !window.matchMedia(PHONE).matches) return;
+
+    const map = this.mapElement.getBoundingClientRect();
+    const markerY = map.top + map.height / 2;
+    // Worked out from its height, because the card is still sliding in.
+    const cardTop =
+      window.innerHeight -
+      (parseFloat(getComputedStyle(card).bottom) || 0) -
+      card.offsetHeight;
+    if (markerY < cardTop) return;
+
+    this.map.setCenter(this.currentPositionMarker.position);
+    this.map.panBy(0, markerY - (Math.max(map.top, 0) + cardTop) / 2);
+  }
+
   async setupMap(element) {
     try {
       await this.googleMaps.load();
@@ -280,7 +311,7 @@ export default class ParishBoundariesComponent extends Component {
     this.parishBoundariesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
       this.infoWindow.close();
-      this.select(this.features[event.feature.getId()], 'Selected parish');
+      this.select(this.features[event.feature.getId()], CLICKED);
     });
 
     this.deaneriesLayer = new google.maps.Data({ map: null });
@@ -409,8 +440,8 @@ export default class ParishBoundariesComponent extends Component {
     this.markers.set(location.id, marker);
   }
 
-  // Takes up the photo's space before it loads, because Google only fits the
-  // popup on the map when it opens.
+  // Adds a location's photo to a popup or the parish card. Takes up its space
+  // before it loads, because Google only fits a popup on the map when it opens.
   async addPhoto(content, location) {
     if (!this.googleMaps.hasPhoto(location)) return;
 
