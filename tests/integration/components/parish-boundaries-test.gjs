@@ -52,7 +52,12 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   hooks.beforeEach(function () {
     this.queries = [];
     this.locations = LOCATIONS;
+    this.deans = [
+      { numeral: 'I', deanName: 'Rev. A. Dean <V.F.>', deanPhone: '555-0100' },
+      { numeral: 'II', deanName: null, deanPhone: null },
+    ];
     this.owner.lookup('service:store').query = async (type, params) => {
+      if (type === 'dean') return this.deans;
       this.queries.push({ type, params });
       return this.locations;
     };
@@ -132,27 +137,49 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.deepEqual(this.parishes.style(feature), quiet);
   });
 
-  test('clicking a deanery shows its details', async function (assert) {
+  test('clicking a deanery shows its dean', async function (assert) {
     await this.renderMap();
+    const open = async (name) => {
+      this.deaneries.trigger('click', {
+        feature: fakeFeature({ name }),
+        latLng: 'deanery position',
+      });
+      await settled();
+      return [...this.infoWindow.content.children].map((el) => el.textContent);
+    };
 
-    this.deaneries.trigger('click', {
-      feature: fakeFeature({
-        name: 'Deanery I',
-        description: { value: '<div>Dean</div>' },
-      }),
-      latLng: 'deanery position',
-    });
-    assert.strictEqual(
-      this.infoWindow.content,
-      '<strong>Deanery I</strong><div>Dean</div>',
-    );
+    assert.deepEqual(await open('Deanery I - Cathedral'), [
+      'Deanery I - Cathedral',
+      'Dean: Rev. A. Dean <V.F.>',
+      '555-0100',
+    ]);
     assert.strictEqual(this.infoWindow.position, 'deanery position');
     assert.strictEqual(this.infoWindow.openedOn, this.map);
 
+    for (const name of ['Deanery II - City Park', 'Deanery III - Uptown']) {
+      assert.deepEqual(await open(name), [name], 'no dean is known');
+    }
+  });
+
+  test('a deanery still opens when the deans cannot load', async function (assert) {
+    const store = this.owner.lookup('service:store');
+    const { query } = store;
+    store.query = async (type, params) => {
+      if (type === 'dean') throw new Error('offline');
+      return query(type, params);
+    };
+    await this.renderMap();
+
     this.deaneries.trigger('click', {
-      feature: fakeFeature({ name: 'Deanery II' }),
+      feature: fakeFeature({ name: 'Deanery I - Cathedral' }),
     });
-    assert.strictEqual(this.infoWindow.content, '<strong>Deanery II</strong>');
+    await settled();
+
+    assert.strictEqual(
+      this.infoWindow.content.textContent,
+      'Deanery I - Cathedral',
+    );
+    assert.strictEqual(this.infoWindow.openedOn, this.map);
   });
 
   test('it searches once after the map stops moving', async function (assert) {
@@ -597,6 +624,18 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       const problems = features.flatMap(findProblems);
       assert.deepEqual(problems, [], `${url} has no invalid shapes`);
     }
+  });
+
+  test('each deanery has its own numeral, which is how its dean is found', async function (assert) {
+    const response = await fetch('/deaneries.json');
+    const { features } = await response.json();
+    const numerals = features
+      .map(
+        ({ properties }) => properties.name.match(/^Deanery ([IVX]+)\b/)?.[1],
+      )
+      .filter(Boolean);
+
+    assert.strictEqual(new Set(numerals).size, features.length);
   });
 });
 
