@@ -12,7 +12,7 @@ import {
   findChurch,
   infoUrl,
   parishInfoUrl,
-  schoolLinks,
+  schoolFinderUrl,
 } from '../utils/parish-finder';
 
 const HOW_TO_ALLOW =
@@ -436,7 +436,7 @@ export default class ParishBoundariesComponent extends Component {
           <h2>${nameLink(location)}</h2>
           <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
           <span>${location.city}, ${location.state} ${location.zip}</span></p>
-          ${schoolLinksHtml(location)}
+          ${linksHtml(location)}
         `;
         this.addPhoto(content, location);
         this.infoWindow.setContent(content);
@@ -777,13 +777,12 @@ function nameLink(location) {
   return `<a href="${infoUrl(location)}" target="_blank" rel="noopener noreferrer">${location.name}</a>`;
 }
 
-function schoolLinksHtml(location) {
-  if (location.type !== 'School') return '';
+function linksHtml(location) {
+  if (location.type === 'Parish') return '';
 
-  const { website, finder } = schoolLinks(location);
   const links = [
-    ['School website', website],
-    ['School Finder', finder],
+    [`${location.type} website`, location.website],
+    ['School Finder', location.type === 'School' && schoolFinderUrl(location)],
   ]
     .filter(([, url]) => url)
     .map(

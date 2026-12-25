@@ -1,5 +1,5 @@
 import FINDER_IDS from './parish-finder-ids';
-import SCHOOL_LINKS from './school-links';
+import SCHOOL_FINDER_IDS from './school-finder-ids';
 
 const FINDER = 'https://nolacatholic.org/parishfinder';
 const SCHOOL_FINDER = 'https://nolacatholic.org/schoolfinder';
@@ -20,22 +20,24 @@ export function parishInfoUrl(name, church) {
   return `${page}?query=${encodeURIComponent(query)}`;
 }
 
-// The school's own website and its panel on the School Finder, if it has them.
-export function schoolLinks({ id }) {
-  const { website, finder } = SCHOOL_LINKS[id] ?? {};
-  return { website, finder: finder && `${SCHOOL_FINDER}#${finder}` };
+// A school's own panel on the School Finder, if it has one.
+export function schoolFinderUrl({ id }) {
+  const finderId = SCHOOL_FINDER_IDS[id];
+  return finderId ? `${SCHOOL_FINDER}#${finderId}` : null;
 }
 
 // The best single page about a place, for its name to link to.
 export function infoUrl(location) {
-  if (location.type !== 'School') return parishInfoUrl(location.name, location);
-
-  const { website, finder } = schoolLinks(location);
-  if (website || finder) return website ?? finder;
+  const { id, type, name, website } = location;
+  if (type === 'Parish') return parishInfoUrl(name, location);
+  if (website) return website;
+  if (type !== 'School') return parishInfoUrl(name, location);
 
   // A school not in the list yet gets the Finder's list, filtered by name.
-  const page = location.id in SCHOOL_LINKS ? SEARCH : SCHOOL_FINDER;
-  return `${page}?query=${encodeURIComponent(location.name)}`;
+  const page = SCHOOL_FINDER_IDS[id] === null ? SEARCH : SCHOOL_FINDER;
+  return (
+    schoolFinderUrl(location) ?? `${page}?query=${encodeURIComponent(name)}`
+  );
 }
 
 // The GeoJSON shape that contains a position, if any.
