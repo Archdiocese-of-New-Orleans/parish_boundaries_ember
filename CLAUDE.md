@@ -53,5 +53,6 @@ For local development, the backend is expected at `localhost:3000`. `HOST` in `.
 - `app/utils/school-finder-ids.js` — Each school’s School Finder number. Websites come from the API
 - `app/templates/application.gjs` — Root layout (header, footer, `{{outlet}}`)
 - `app/models/location.js` — Location model with computed `icon`, `mapPinLetter`, and `iconImg`. `streetView` is the camera for its photo, or null for no photo; it’s edited in Parish Portal (the `parish_ember` repo, `/street-view`)
+- `app/models/dean.js` — Each deanery’s dean and phone, from the API’s public `/deans`, matched to a shape by the numeral in its name. They’re edited in Parish Portal (Deaneries page)
 - `app/adapters/application.js` — JSONAPIAdapter pointing to `config.host`
 - `config/environment.js` — ENV setup including Google Maps API key and map ID

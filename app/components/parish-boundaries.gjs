@@ -233,6 +233,7 @@ export default class ParishBoundariesComponent extends Component {
   currentPositionMarker = null;
   currentDistance = null;
   boundariesLoaded = null;
+  deansLoaded = null;
   features = [];
 
   @tracked isReady = false;
@@ -323,15 +324,38 @@ export default class ParishBoundariesComponent extends Component {
     this.deaneriesLayer = new google.maps.Data({ map: null });
     this.deaneriesLayer.loadGeoJson('/deaneries.json');
     this.styleLayer(this.deaneriesLayer);
+    this.deansLoaded = this.loadDeans();
     this.deaneriesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
       const name = event.feature.getProperty('name');
-      const description = event.feature.getProperty('description');
-      const descHtml = description?.value ?? '';
-      this.infoWindow.setContent(`<strong>${name}</strong>${descHtml}`);
+      this.infoWindow.setContent(this.deaneryDetails(name));
       this.infoWindow.setPosition(event.latLng);
       this.infoWindow.open(this.map);
     });
+  }
+
+  async loadDeans() {
+    try {
+      return Array.from(await this.store.query('dean', {}));
+    } catch {
+      return []; // The deaneries are still useful without their deans.
+    }
+  }
+
+  // Opens with the name, then adds the dean once they have loaded.
+  deaneryDetails(name) {
+    const details = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = name;
+    details.append(title);
+
+    const numeral = name.match(/^Deanery ([IVX]+)\b/)?.[1];
+    this.deansLoaded.then((deans) => {
+      const dean = deans.find((dean) => dean.numeral === numeral);
+      if (dean?.deanName) addLine(details, `Dean: ${dean.deanName}`);
+      if (dean?.deanPhone) addLine(details, dean.deanPhone);
+    });
+    return details;
   }
 
   async loadBoundaries() {
@@ -805,4 +829,10 @@ function isNearby({ lat, lng }) {
         Math.cos(lat1) * Math.cos(lat2) * Math.cos(lng2 - lng1),
     );
   return kilometers < 150;
+}
+
+function addLine(parent, text) {
+  const line = document.createElement('div');
+  line.textContent = text;
+  parent.append(line);
 }
