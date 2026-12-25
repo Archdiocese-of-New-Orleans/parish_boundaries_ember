@@ -1,11 +1,11 @@
 import { module, test } from 'qunit';
-import SCHOOL_LINKS from 'parish-boundaries-ember/utils/school-links';
+import SCHOOL_FINDER_IDS from 'parish-boundaries-ember/utils/school-finder-ids';
 import {
   findBoundary,
   findChurch,
   infoUrl,
   parishInfoUrl,
-  schoolLinks,
+  schoolFinderUrl,
 } from 'parish-boundaries-ember/utils/parish-finder';
 
 function square(name, west, south, size = 1) {
@@ -135,26 +135,26 @@ module('Unit | Utility | parish-finder', function () {
     );
   });
 
-  test('schoolLinks gives the website and the School Finder panel', function (assert) {
-    assert.deepEqual(schoolLinks({ id: '108' }), {
-      website: 'https://www.archbishopchapelle.org',
-      finder: 'https://nolacatholic.org/schoolfinder#18925',
-    });
-    assert.deepEqual(schoolLinks({ id: '999999' }), {
-      website: undefined,
-      finder: undefined,
-    });
+  test('schoolFinderUrl opens the school’s panel', function (assert) {
+    assert.strictEqual(
+      schoolFinderUrl({ id: '108' }),
+      'https://nolacatholic.org/schoolfinder#18925',
+    );
+    assert.strictEqual(schoolFinderUrl({ id: '141' }), null);
+    assert.strictEqual(schoolFinderUrl({ id: '999999' }), null);
   });
 
   test('infoUrl prefers a school’s own website, then its panel', function (assert) {
-    const url = (id, name = 'St. Rita') =>
-      infoUrl({ id, name, type: 'School' });
+    const url = (id, website) =>
+      infoUrl({ id, name: 'St. Rita', type: 'School', website });
 
-    assert.strictEqual(url('108'), 'https://www.archbishopchapelle.org');
     assert.strictEqual(
-      url('145'),
-      'https://nolacatholic.org/schoolfinder#18995',
-      'has no website',
+      url('108', 'https://www.example.org'),
+      'https://www.example.org',
+    );
+    assert.strictEqual(
+      url('108'),
+      'https://nolacatholic.org/schoolfinder#18925',
     );
     assert.strictEqual(
       url('141'),
@@ -168,20 +168,26 @@ module('Unit | Utility | parish-finder', function () {
     );
   });
 
-  test('infoUrl still sends parishes to the Parish Finder', function (assert) {
+  test('infoUrl uses an office’s website, but a parish’s panel', function (assert) {
+    const website = 'https://www.example.org';
+    const office = { id: '1', type: 'Office', name: 'Chancery' };
+    const parish = { id: '150', type: 'Parish', name: 'Annunciation' };
+
+    assert.strictEqual(infoUrl({ ...office, website }), website);
     assert.strictEqual(
-      infoUrl({ id: '150', type: 'Parish', name: 'Annunciation' }),
+      infoUrl(office),
+      'https://nolacatholic.org/search?query=Chancery',
+    );
+    assert.strictEqual(
+      infoUrl({ ...parish, website }),
       'https://nolacatholic.org/parishfinder#20059',
     );
   });
 
-  test('every school link is well formed and no panel is used twice', function (assert) {
-    const schools = Object.values(SCHOOL_LINKS);
-    const finders = schools.map(({ finder }) => finder).filter(Boolean);
-    const websites = schools.map(({ website }) => website).filter(Boolean);
+  test('no School Finder panel is used twice', function (assert) {
+    const ids = Object.values(SCHOOL_FINDER_IDS).filter(Boolean);
 
-    assert.strictEqual(new Set(finders).size, finders.length);
-    assert.true(finders.every(Number.isInteger));
-    assert.true(websites.every((site) => /^https:\/\/[\w.-]+$/.test(site)));
+    assert.strictEqual(new Set(ids).size, ids.length);
+    assert.true(ids.every(Number.isInteger));
   });
 });

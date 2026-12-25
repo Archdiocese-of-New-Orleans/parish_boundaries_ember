@@ -13,6 +13,7 @@ export default class LocationModel extends Model {
   @attr lng;
   @attr('boolean') flag; //when type is school and flag is true then is a high school
   @attr color;
+  @attr website; // schools and offices only
   @attr('date') createdAt;
   @attr('date') updatedAt;
 

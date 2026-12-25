@@ -25,6 +25,7 @@ const LOCATIONS = [
     id: '122',
     type: 'School',
     name: 'St. Rita School',
+    website: 'https://school.example.org',
     lat: 29.96,
     lng: -90.21,
   },
@@ -206,7 +207,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   test('a school popup links to its website and the School Finder', async function (assert) {
     await this.renderMap();
     await this.moveMap();
-    const [church, school] = this.google.markers;
+    const [church, school, office] = this.google.markers;
     const links = () =>
       [...this.infoWindow.content.querySelectorAll('.pin-links a')].map(
         ({ textContent, href }) => [textContent, href],
@@ -214,15 +215,17 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
     school.trigger('gmp-click');
     assert.deepEqual(links(), [
-      ['School website', 'https://school.stritaharahan.com/'],
+      ['School website', 'https://school.example.org/'],
       ['School Finder', 'https://nolacatholic.org/schoolfinder#18979'],
     ]);
     assert
       .dom('h2 a', this.infoWindow.content)
-      .hasAttribute('href', 'https://school.stritaharahan.com');
+      .hasAttribute('href', 'https://school.example.org');
 
     church.trigger('gmp-click');
     assert.deepEqual(links(), [], 'churches have none');
+    office.trigger('gmp-click');
+    assert.deepEqual(links(), [], 'this office has no website');
   });
 
   test('a church popup shows its photo, unless the photo fails to load', async function (assert) {
