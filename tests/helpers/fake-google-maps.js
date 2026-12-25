@@ -12,7 +12,6 @@ export function setupFakeGoogleMaps(hooks) {
       geocodeRequests: [],
       suggestions: [],
       suggestionRequests: [],
-      hasPhoto: false,
       photo: null,
     };
 
@@ -124,7 +123,6 @@ export function setupFakeGoogleMaps(hooks) {
     };
     const googleMaps = this.owner.lookup('service:google-maps');
     googleMaps.load = () => Promise.resolve();
-    googleMaps.hasPhoto = () => created.hasPhoto;
     googleMaps.findPhoto = async () => created.photo;
     googleMaps.loadPlaces = async () => ({
       AutocompleteSessionToken: class {},

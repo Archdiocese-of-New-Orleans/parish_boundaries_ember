@@ -32,6 +32,16 @@ const LOCATIONS = [
   { id: '3', type: 'Office', name: 'Chancery', lat: 29.97, lng: -90.12 },
 ];
 
+// The office still has no camera.
+const WITH_CAMERAS = LOCATIONS.map((location) =>
+  location.type === 'Office'
+    ? { ...location, streetView: null }
+    : {
+        ...location,
+        streetView: { lat: 29.9, lng: -90.1, heading: 257, fov: 90, pitch: 8 },
+      },
+);
+
 const PIXEL =
   'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 
@@ -41,9 +51,10 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
   hooks.beforeEach(function () {
     this.queries = [];
+    this.locations = LOCATIONS;
     this.owner.lookup('service:store').query = async (type, params) => {
       this.queries.push({ type, params });
-      return LOCATIONS;
+      return this.locations;
     };
 
     this.searchFor = async (address, result) => {
@@ -229,9 +240,9 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   });
 
   test('a church popup shows its photo, unless the photo fails to load', async function (assert) {
+    this.locations = WITH_CAMERAS;
     await this.renderMap();
     await this.moveMap();
-    this.google.hasPhoto = true;
     this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
 
     this.google.markers[0].trigger('gmp-click');
@@ -250,15 +261,32 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   });
 
   test('a church popup has no gap when Google has no photo', async function (assert) {
+    this.locations = WITH_CAMERAS;
     await this.renderMap();
     await this.moveMap();
-    this.google.hasPhoto = true;
 
     this.google.markers[0].trigger('gmp-click');
     const { content } = this.infoWindow;
     await waitUntil(() => !content.querySelector('.pin-photo'));
 
     assert.dom('h2', content).includesText('St. Rita');
+  });
+
+  test('a school popup shows its photo, but an office without a camera has none', async function (assert) {
+    this.locations = WITH_CAMERAS;
+    this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
+    await this.renderMap();
+    await this.moveMap();
+    const [, school, office] = this.google.markers;
+
+    school.trigger('gmp-click');
+    const { content } = this.infoWindow;
+    await waitUntil(() => content.querySelector('.pin-photo').href);
+    assert.dom('.pin-photo img', content).hasAttribute('src', PIXEL);
+
+    office.trigger('gmp-click');
+    assert.dom('h2', this.infoWindow.content).hasText('Chancery');
+    assert.dom('.pin-photo', this.infoWindow.content).doesNotExist();
   });
 
   test('clicking a group of pins zooms in to it, not to the shape under it', async function (assert) {
@@ -385,7 +413,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
   });
 
   test('the card shows a photo of the church at the visitor’s location', async function (assert) {
-    this.google.hasPhoto = true;
+    this.locations = WITH_CAMERAS;
     this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
     this.position = { latitude: 29.95, longitude: -90.2 };
     await this.renderMap();
