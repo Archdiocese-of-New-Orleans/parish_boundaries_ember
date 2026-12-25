@@ -49,10 +49,9 @@ For local development, the backend is expected at `localhost:3000`. `HOST` in `.
 
 - `app/components/parish-boundaries.gjs` — All component logic and template (map init, geocoding, filtering, data fetch, GeoJSON layers)
 - `app/components/address-search.gjs` — Address box with Google Places suggestions; falls back to plain search if they fail
-- `app/services/google-maps.js` — Loads the Maps JS API via `@googlemaps/js-api-loader`; caches the load promise; finds a church’s Street View photo
+- `app/services/google-maps.js` — Loads the Maps JS API via `@googlemaps/js-api-loader`; caches the load promise; finds a location’s Street View photo
 - `app/utils/school-finder-ids.js` — Each school’s School Finder number. Websites come from the API
-- `app/utils/church-photos.js` — Which churches have a checked Street View photo, and how to aim it
 - `app/templates/application.gjs` — Root layout (header, footer, `{{outlet}}`)
-- `app/models/location.js` — Location model with computed `icon`, `mapPinLetter`, and `iconImg`
+- `app/models/location.js` — Location model with computed `icon`, `mapPinLetter`, and `iconImg`. `streetView` is the camera for its photo, or null for no photo; it’s edited in Parish Portal (the `parish_ember` repo, `/street-view`)
 - `app/adapters/application.js` — JSONAPIAdapter pointing to `config.host`
 - `config/environment.js` — ENV setup including Google Maps API key and map ID
