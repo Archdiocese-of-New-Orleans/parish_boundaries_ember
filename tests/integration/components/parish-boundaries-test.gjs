@@ -21,7 +21,13 @@ const LOCATIONS = [
     lat: 29.95,
     lng: -90.2,
   },
-  { id: '2', type: 'School', name: 'St. Rita School', lat: 29.96, lng: -90.21 },
+  {
+    id: '122',
+    type: 'School',
+    name: 'St. Rita School',
+    lat: 29.96,
+    lng: -90.21,
+  },
   { id: '3', type: 'Office', name: 'Chancery', lat: 29.97, lng: -90.12 },
 ];
 
@@ -195,6 +201,28 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom('img', this.infoWindow.content).doesNotExist();
     assert.dom('.parish-card').doesNotExist();
     assert.strictEqual(this.infoWindow.anchor, marker);
+  });
+
+  test('a school popup links to its website and the School Finder', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const [church, school] = this.google.markers;
+    const links = () =>
+      [...this.infoWindow.content.querySelectorAll('.pin-links a')].map(
+        ({ textContent, href }) => [textContent, href],
+      );
+
+    school.trigger('gmp-click');
+    assert.deepEqual(links(), [
+      ['School website', 'https://school.stritaharahan.com/'],
+      ['School Finder', 'https://nolacatholic.org/schoolfinder#18979'],
+    ]);
+    assert
+      .dom('h2 a', this.infoWindow.content)
+      .hasAttribute('href', 'https://school.stritaharahan.com');
+
+    church.trigger('gmp-click');
+    assert.deepEqual(links(), [], 'churches have none');
   });
 
   test('a church popup shows its photo, unless the photo fails to load', async function (assert) {

@@ -1,8 +1,11 @@
 import { module, test } from 'qunit';
+import SCHOOL_LINKS from 'parish-boundaries-ember/utils/school-links';
 import {
   findBoundary,
   findChurch,
+  infoUrl,
   parishInfoUrl,
+  schoolLinks,
 } from 'parish-boundaries-ember/utils/parish-finder';
 
 function square(name, west, south, size = 1) {
@@ -130,5 +133,55 @@ module('Unit | Utility | parish-finder', function () {
       parishInfoUrl('St. Michael', { id: '287', type: 'Parish' }),
       `${search}St.%20Michael`,
     );
+  });
+
+  test('schoolLinks gives the website and the School Finder panel', function (assert) {
+    assert.deepEqual(schoolLinks({ id: '108' }), {
+      website: 'https://www.archbishopchapelle.org',
+      finder: 'https://nolacatholic.org/schoolfinder#18925',
+    });
+    assert.deepEqual(schoolLinks({ id: '999999' }), {
+      website: undefined,
+      finder: undefined,
+    });
+  });
+
+  test('infoUrl prefers a school’s own website, then its panel', function (assert) {
+    const url = (id, name = 'St. Rita') =>
+      infoUrl({ id, name, type: 'School' });
+
+    assert.strictEqual(url('108'), 'https://www.archbishopchapelle.org');
+    assert.strictEqual(
+      url('145'),
+      'https://nolacatholic.org/schoolfinder#18995',
+      'has no website',
+    );
+    assert.strictEqual(
+      url('141'),
+      'https://nolacatholic.org/search?query=St.%20Rita',
+      'has neither',
+    );
+    assert.strictEqual(
+      url('999999'),
+      'https://nolacatholic.org/schoolfinder?query=St.%20Rita',
+      'not in the list yet',
+    );
+  });
+
+  test('infoUrl still sends parishes to the Parish Finder', function (assert) {
+    assert.strictEqual(
+      infoUrl({ id: '150', type: 'Parish', name: 'Annunciation' }),
+      'https://nolacatholic.org/parishfinder#20059',
+    );
+  });
+
+  test('every school link is well formed and no panel is used twice', function (assert) {
+    const schools = Object.values(SCHOOL_LINKS);
+    const finders = schools.map(({ finder }) => finder).filter(Boolean);
+    const websites = schools.map(({ website }) => website).filter(Boolean);
+
+    assert.strictEqual(new Set(finders).size, finders.length);
+    assert.true(finders.every(Number.isInteger));
+    assert.true(websites.every((site) => /^https:\/\/[\w.-]+$/.test(site)));
   });
 });
