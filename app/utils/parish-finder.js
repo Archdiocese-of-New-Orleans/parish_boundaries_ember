@@ -1,6 +1,8 @@
 import FINDER_IDS from './parish-finder-ids';
+import SCHOOL_LINKS from './school-links';
 
 const FINDER = 'https://nolacatholic.org/parishfinder';
+const SCHOOL_FINDER = 'https://nolacatholic.org/schoolfinder';
 const SEARCH = 'https://nolacatholic.org/search';
 
 // Where to read more about a place. For a parish, its own panel on the Parish
@@ -16,6 +18,24 @@ export function parishInfoUrl(name, church) {
   // The Finder wants every word to match, and its names often lack "Parish".
   const query = page === FINDER ? name.replace(/ Parish$/, '') : name;
   return `${page}?query=${encodeURIComponent(query)}`;
+}
+
+// The school's own website and its panel on the School Finder, if it has them.
+export function schoolLinks({ id }) {
+  const { website, finder } = SCHOOL_LINKS[id] ?? {};
+  return { website, finder: finder && `${SCHOOL_FINDER}#${finder}` };
+}
+
+// The best single page about a place, for its name to link to.
+export function infoUrl(location) {
+  if (location.type !== 'School') return parishInfoUrl(location.name, location);
+
+  const { website, finder } = schoolLinks(location);
+  if (website || finder) return website ?? finder;
+
+  // A school not in the list yet gets the Finder's list, filtered by name.
+  const page = location.id in SCHOOL_LINKS ? SEARCH : SCHOOL_FINDER;
+  return `${page}?query=${encodeURIComponent(location.name)}`;
 }
 
 // The GeoJSON shape that contains a position, if any.

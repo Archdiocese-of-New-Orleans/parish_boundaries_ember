@@ -10,7 +10,9 @@ import AddressSearch from './address-search';
 import {
   findBoundary,
   findChurch,
+  infoUrl,
   parishInfoUrl,
+  schoolLinks,
 } from '../utils/parish-finder';
 
 const HOW_TO_ALLOW =
@@ -434,6 +436,7 @@ export default class ParishBoundariesComponent extends Component {
           <h2>${nameLink(location)}</h2>
           <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
           <span>${location.city}, ${location.state} ${location.zip}</span></p>
+          ${schoolLinksHtml(location)}
         `;
         this.addPhoto(content, location);
         this.infoWindow.setContent(content);
@@ -771,7 +774,23 @@ function createGroupMarker({ count, position }) {
 }
 
 function nameLink(location) {
-  return `<a href="${parishInfoUrl(location.name, location)}" target="_blank">${location.name}</a>`;
+  return `<a href="${infoUrl(location)}" target="_blank" rel="noopener noreferrer">${location.name}</a>`;
+}
+
+function schoolLinksHtml(location) {
+  if (location.type !== 'School') return '';
+
+  const { website, finder } = schoolLinks(location);
+  const links = [
+    ['School website', website],
+    ['School Finder', finder],
+  ]
+    .filter(([, url]) => url)
+    .map(
+      ([text, url]) =>
+        `<a href="${url}" target="_blank" rel="noopener noreferrer">${text}</a>`,
+    );
+  return links.length ? `<p class="pin-links">${links.join('')}</p>` : '';
 }
 
 // Within 150 km of the middle of the archdiocese, which reaches Grand Isle,
