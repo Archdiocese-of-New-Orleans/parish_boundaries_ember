@@ -31,7 +31,7 @@ This is a **single-page Ember app (Vite + Embroider)** — all UI logic lives in
 
 **Viewport radius search:** `calcDistance()` computes the visible map radius from the northeast/southwest bounds after every pan/zoom (debounced 1s via `bounds_changed`). This radius is passed to the backend query.
 
-**Boundary overlays:** A `boundaries` toggle switches between two `google.maps.Data` layers loaded from local GeoJSON files in `public/`. Styles are read from each feature's properties (`fill`, `fill-opacity`, `stroke`, etc.). Clicking a feature opens a `google.maps.InfoWindow`. A `_markerClicked` flag prevents the data layer click from firing when a marker is clicked.
+**Boundary overlays:** A `boundaries` toggle switches between two `google.maps.Data` layers loaded as GeoJSON from the API's `/boundaries/parishes` and `/boundaries/deaneries` by `app/utils/load-shapes.js`. The shapes live in `parish_data` and are looked after in Parish Portal; the two files in `public/` are only a backup for when the API can't be reached. `locationId` in a shape's properties is its parish. Every shape has the same quiet style, set in `styleLayer`. Clicking a feature opens a `google.maps.InfoWindow`. A `_markerClicked` flag prevents the data layer click from firing when a marker is clicked.
 
 ## Environment Setup
 

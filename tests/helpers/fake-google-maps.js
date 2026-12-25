@@ -62,9 +62,6 @@ export function setupFakeGoogleMaps(hooks) {
         this.map = map;
         created.layers.push(this);
       }
-      loadGeoJson(url) {
-        this.url = url;
-      }
       addGeoJson(geoJson) {
         this.features = geoJson.features;
       }

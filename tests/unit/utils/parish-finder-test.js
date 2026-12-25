@@ -70,6 +70,19 @@ module('Unit | Utility | parish-finder', function () {
     );
   });
 
+  test('it uses the parish the shape is linked to', function (assert) {
+    const near = { id: '1', name: 'St. Rita', lat: 30.5, lng: -90.5 };
+    const linked = { id: '2', name: 'Something Else', lat: 32, lng: -92 };
+    const feature = square('St. Rita Parish', -91, 30);
+
+    feature.properties.locationId = 2;
+    assert.strictEqual(findChurch(feature, [near, linked]), linked);
+    assert.strictEqual(findChurch(feature, [near]), near, 'by name if closed');
+
+    feature.properties.locationId = null;
+    assert.strictEqual(findChurch(feature, [near, linked]), near);
+  });
+
   test('it matches names that are written differently', function (assert) {
     for (const [boundary, church] of [
       ['St. Peter and Paul Parish', 'Sts. Peter And Paul'],
