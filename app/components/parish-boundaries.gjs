@@ -7,6 +7,7 @@ import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { on } from '@ember/modifier';
 import AddressSearch from './address-search';
+import loadShapes from '../utils/load-shapes';
 import {
   findBoundary,
   findChurch,
@@ -17,8 +18,6 @@ import {
 
 const HOW_TO_ALLOW =
   'To use your location instead, open the site settings in your browser (usually the icon beside the web address), set Location to Allow, then reload this page.';
-
-const PARISH_BOUNDARIES_URL = '/parish_boundaries12232026.json';
 
 // Results that are one spot. A city or ZIP code can cover several parishes.
 const EXACT_PLACES = [
@@ -322,7 +321,7 @@ export default class ParishBoundariesComponent extends Component {
     });
 
     this.deaneriesLayer = new google.maps.Data({ map: null });
-    this.deaneriesLayer.loadGeoJson('/deaneries.json');
+    this.loadDeaneries();
     this.styleLayer(this.deaneriesLayer);
     this.deansLoaded = this.loadDeans();
     this.deaneriesLayer.addListener('click', (event) => {
@@ -360,14 +359,21 @@ export default class ParishBoundariesComponent extends Component {
 
   async loadBoundaries() {
     try {
-      const response = await fetch(PARISH_BOUNDARIES_URL);
-      const geoJson = await response.json();
+      const geoJson = await loadShapes('parishes');
       geoJson.features.forEach((feature, index) => (feature.id = index));
       this.parishBoundariesLayer.addGeoJson(geoJson);
       this.features = geoJson.features;
     } catch {
       this.mapMessage =
         'The parish boundaries couldn’t load. Please reload this page.';
+    }
+  }
+
+  async loadDeaneries() {
+    try {
+      this.deaneriesLayer.addGeoJson(await loadShapes('deaneries'));
+    } catch {
+      // The parishes, which show first, are still useful.
     }
   }
 

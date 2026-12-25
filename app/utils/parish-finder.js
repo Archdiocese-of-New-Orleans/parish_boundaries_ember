@@ -45,10 +45,15 @@ export function findBoundary(features, position) {
   return features.find((feature) => contains(feature, position));
 }
 
-// The church for a boundary. Names repeat across the archdiocese and are not
+// The church for a boundary. Parish Portal says which it is, except in the backup
+// copy of the shapes, or when it is closed. Then it goes by name. Names repeat across the archdiocese and are not
 // written the same way in both sources, so a church has to match on name and
 // be in the right place. Returns undefined rather than guess.
 export function findChurch(feature, churches) {
+  const { locationId } = feature.properties;
+  const linked = churches.find(({ id }) => id === String(locationId));
+  if (linked) return linked;
+
   const name = simplify(feature.properties.name);
   const isSame = (church) => simplify(church.name) === name;
   const matches = churches.filter((church) =>

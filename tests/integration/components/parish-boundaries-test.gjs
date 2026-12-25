@@ -6,6 +6,7 @@ import {
   latLng,
   setupFakeGoogleMaps,
 } from 'parish-boundaries-ember/tests/helpers/fake-google-maps';
+import { setupFakeShapes } from 'parish-boundaries-ember/tests/helpers/fake-shapes';
 import { click, fillIn, render, settled, waitUntil } from '@ember/test-helpers';
 import ParishBoundaries from 'parish-boundaries-ember/components/parish-boundaries';
 
@@ -48,6 +49,7 @@ const PIXEL =
 module('Integration | Component | parish-boundaries', function (hooks) {
   setupRenderingTest(hooks);
   setupFakeGoogleMaps(hooks);
+  setupFakeShapes(hooks);
 
   hooks.beforeEach(function () {
     this.queries = [];
@@ -71,7 +73,9 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     this.renderMap = async () => {
       await render(<template><ParishBoundaries /></template>);
       await waitUntil(() => this.google.layers.length === 2);
-      await waitUntil(() => this.google.layers[0].features);
+      await waitUntil(() =>
+        this.google.layers.every(({ features }) => features),
+      );
       await settled();
       [this.map] = this.google.maps;
       [this.parishes, this.deaneries] = this.google.layers;
@@ -611,10 +615,59 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     });
   }
 
-  test('the boundary files it loads are valid', async function (assert) {
+  test('it uses the shapes and the parish links from the API', async function (assert) {
+    const square = {
+      type: 'Polygon',
+      coordinates: [
+        [
+          [-90.1, 29.9],
+          [-90, 29.9],
+          [-90, 30],
+          [-90.1, 29.9],
+        ],
+      ],
+    };
+    const shape = (name, locationId) => ({
+      type: 'FeatureCollection',
+      features: [
+        {
+          type: 'Feature',
+          id: 57,
+          properties: { name, locationId },
+          geometry: square,
+        },
+      ],
+    });
+    this.shapes = {
+      parishes: shape('A New Name', 1),
+      deaneries: shape('Deanery I - New'),
+    };
     await this.renderMap();
 
-    for (const url of ['/parish_boundaries12232026.json', this.deaneries.url]) {
+    assert.strictEqual(this.parishes.features.length, 1);
+    assert.strictEqual(
+      this.deaneries.features[0].properties.name,
+      'Deanery I - New',
+    );
+
+    const { id } = this.parishes.features[0];
+    this.parishes.trigger('click', { feature: fakeFeature({}, id) });
+    await settled();
+    assert.dom('.parish-card h2').hasText('A New Name');
+    assert.dom('.parish-card').includesText('7100 Jefferson Hwy');
+  });
+
+  test('it shows its own copy of the shapes when the API fails', async function (assert) {
+    await this.renderMap();
+
+    assert.deepEqual(this.shapeRequests.sort(), ['deaneries', 'parishes']);
+    assert.strictEqual(this.parishes.features.length, 96);
+    assert.strictEqual(this.deaneries.features.length, 10);
+    assert.dom('.map-message').doesNotExist();
+  });
+
+  test('its own copies of the shapes are valid', async function (assert) {
+    for (const url of ['/parish_boundaries12232026.json', '/deaneries.json']) {
       const response = await fetch(url);
       assert.true(response.ok, `${url} exists`);
       const { type, features } = await response.json();
