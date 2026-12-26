@@ -69,13 +69,21 @@ function noticeFor(kind) {
 }
 
 // Churches or parishes to choose from. One with a shape opens its card; a
-// church without one links to its page.
+// church without one links to its page. Pointing at one with a shape, or
+// reaching it with the keyboard, tells `@onPoint` so the map can show which.
 const PlaceList = <template>
   <ul class="nearby-list">
     {{#each @items as |item|}}
       <li>
         {{#if item.boundary}}
-          <button type="button" {{on "click" (fn @onPick item)}}>
+          <button
+            type="button"
+            {{on "click" (fn @onPick item)}}
+            {{on "mouseenter" (fn @onPoint item)}}
+            {{on "mouseleave" (fn @onPoint null)}}
+            {{on "focus" (fn @onPoint item)}}
+            {{on "blur" (fn @onPoint null)}}
+          >
             <span>{{item.name}}</span>
             {{#if item.distance}}
               <span class="nearby-distance">{{item.distance}}</span>
@@ -270,6 +278,7 @@ export default class ParishBoundariesComponent extends Component {
               <PlaceList
                 @items={{this.alsoNearby}}
                 @onPick={{this.pickNearby}}
+                @onPoint={{this.pointAt}}
               />
             {{/if}}
           </section>
@@ -289,7 +298,11 @@ export default class ParishBoundariesComponent extends Component {
             >
               ×
             </button>
-            <PlaceList @items={{this.listItems}} @onPick={{this.pickNearby}} />
+            <PlaceList
+              @items={{this.listItems}}
+              @onPick={{this.pickNearby}}
+              @onPoint={{this.pointAt}}
+            />
             {{#if this.listMore}}
               <p>{{this.andMore}}</p>
             {{/if}}
@@ -322,6 +335,7 @@ export default class ParishBoundariesComponent extends Component {
   boundariesLoaded = null;
   deansLoaded = null;
   features = [];
+  pointed = null;
 
   @tracked isReady = false;
   @tracked statusMessage = null;
@@ -354,8 +368,7 @@ export default class ParishBoundariesComponent extends Component {
   // On phones the card is over the bottom of the map. Moves the map so the card
   // doesn’t hide the marker for the visitor or for the address searched.
   uncoverMarker(card) {
-    if (this.selected.how === CLICKED || !window.matchMedia(PHONE).matches)
-      return;
+    if (!this.selected.position || !window.matchMedia(PHONE).matches) return;
 
     const map = this.mapElement.getBoundingClientRect();
     const markerY = map.top + map.height / 2;
@@ -478,20 +491,45 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   // The same quiet look for every shape, so the selected parish stands out.
+  // The parishes listed for a city or ZIP code get a lighter tint, and the one
+  // being pointed at in a list a stronger one.
   styleLayer(layer) {
+    const isParishes = layer === this.parishBoundariesLayer;
+    const listed = new Set(
+      isParishes && this.list?.box
+        ? this.listItems.map(({ boundary }) => boundary.id)
+        : [],
+    );
     layer.setStyle((feature) => {
-      const isSelected =
-        layer === this.parishBoundariesLayer &&
-        this.selected?.boundary.id === feature.getId();
+      const id = feature.getId();
+      const isSelected = isParishes && this.selected?.boundary.id === id;
+      const isPointed = isParishes && this.pointed?.id === id && !isSelected;
+      const isListed = listed.has(id);
+      const isOutlined = isSelected || isPointed || isListed;
       return {
         fillColor: NAVY,
-        fillOpacity: isSelected ? 0.35 : 0.06,
-        strokeColor: isSelected ? NAVY : RED,
+        fillOpacity: isSelected
+          ? 0.35
+          : isPointed
+            ? 0.28
+            : isListed
+              ? 0.16
+              : 0.06,
+        strokeColor: isOutlined ? NAVY : RED,
         strokeOpacity: 0.9,
-        strokeWeight: isSelected ? 3.5 : 2.25,
-        zIndex: isSelected ? 1 : 0,
+        strokeWeight: isSelected || isPointed ? 3.5 : isListed ? 2.75 : 2.25,
+        zIndex: isSelected ? 3 : isPointed ? 2 : isListed ? 1 : 0,
       };
     });
+  }
+
+  // The shape of the list item under the pointer or the keyboard, if any.
+  @action
+  pointAt(item) {
+    const boundary = item?.boundary ?? null;
+    if (boundary === this.pointed) return;
+    this.pointed = boundary;
+    this.styleLayer(this.parishBoundariesLayer);
   }
 
   // Shows the parish in the web address, when it is not the one showing.
@@ -532,6 +570,7 @@ export default class ParishBoundariesComponent extends Component {
   select(boundary, how, position = null) {
     this.selected = { boundary, how, position };
     this.list = null;
+    this.pointed = null;
     this.shareNote = null;
     this.parishLink.show(slugFor(boundary));
     this.styleLayer(this.parishBoundariesLayer);
@@ -542,6 +581,7 @@ export default class ParishBoundariesComponent extends Component {
   clearSelection() {
     this.selected = null;
     this.list = null;
+    this.pointed = null;
     this.parishLink.show(null);
     this.styleLayer(this.parishBoundariesLayer);
   }
@@ -564,8 +604,9 @@ export default class ParishBoundariesComponent extends Component {
     return Boolean(boundary);
   }
 
-  // The parishes that reach into a city or ZIP code.
-  async showArea(viewport) {
+  // The parishes that reach into a city or ZIP code, tinted on the map. When
+  // there is only one, the whole area is in it, so that parish is the answer.
+  async showArea(viewport, address) {
     const box = viewport?.toJSON?.() ?? viewport;
     this._latestPosition = box;
     if (!box) return;
@@ -573,7 +614,15 @@ export default class ParishBoundariesComponent extends Component {
     this.map.fitBounds(box);
     await this.boundariesLoaded;
     if (this._latestPosition !== box) return;
+
+    const boundaries = boundariesIn(this.features, box);
+    if (boundaries.length === 1) {
+      this.statusMessage = null;
+      this.select(boundaries[0], { kind: 'address', address });
+      return;
+    }
     this.list = { title: t('parishesInArea'), box };
+    this.styleLayer(this.parishBoundariesLayer);
   }
 
   churchItems(position, count, except) {
@@ -832,7 +881,7 @@ export default class ParishBoundariesComponent extends Component {
     if (!types.some((type) => EXACT_PLACES.includes(type))) {
       this.clearSelection();
       this.statusMessage = t('areaOnly', { address });
-      this.showArea(viewport);
+      this.showArea(viewport, address);
       return;
     }
     this.statusMessage = null;
