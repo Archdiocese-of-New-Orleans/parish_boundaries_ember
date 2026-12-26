@@ -5,6 +5,7 @@ import { on } from '@ember/modifier';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
 import { task, timeout } from 'ember-concurrency';
+import { language, t } from '../utils/language';
 
 // Google charges for each lookup past a monthly allowance, so wait for enough
 // letters to be useful and for a pause in the typing.
@@ -21,12 +22,12 @@ const AREA = { south: 28.8, west: -91.2, north: 31.1, east: -88.7 };
 export default class AddressSearch extends Component {
   <template>
     <form class="search" {{on "submit" this.submit}}>
-      <label for="address">Address or place</label>
+      <label for="address">{{t "addressLabel"}}</label>
       <div class="search-row" {{on "focusout" this.focusMoved}}>
         <input
           id="address"
           type="text"
-          placeholder="Street address, city or ZIP"
+          placeholder={{t "addressPlaceholder"}}
           enterkeyhint="search"
           autocomplete="off"
           role="combobox"
@@ -39,10 +40,14 @@ export default class AddressSearch extends Component {
           {{on "keydown" this.keyPressed}}
         />
         <button type="submit" class="primary" disabled={{@disabled}}>
-          Search
+          {{t "search"}}
         </button>
         <div class="suggestions" hidden={{this.isClosed}}>
-          <ul id="address-suggestions" role="listbox" aria-label="Suggestions">
+          <ul
+            id="address-suggestions"
+            role="listbox"
+            aria-label={{t "suggestions"}}
+          >
             {{#each this.suggestions as |suggestion index|}}
               <li
                 id={{concat "suggestion-" index}}
@@ -98,6 +103,7 @@ export default class AddressSearch extends Component {
           sessionToken: this.sessionToken,
           locationRestriction: AREA,
           region: 'us',
+          language: language(),
         });
       this.activeIndex = -1;
       this.suggestions = suggestions

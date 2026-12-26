@@ -108,6 +108,29 @@ a:hover {
   white-space: nowrap;
 }
 
+.site-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+button.language {
+  min-height: 0;
+  padding: 4px 0;
+  border: 0;
+  color: var(--navy);
+  text-decoration: underline;
+  background: none;
+}
+
+button.language[aria-current] {
+  font-weight: bold;
+  color: var(--text);
+  text-decoration: none;
+}
+
 .site-nav a:hover {
   color: var(--navy);
   text-decoration: underline;
@@ -206,7 +229,8 @@ a:hover {
     justify-content: center;
   }
 
-  .site-nav {
+  /* The language choices stay. */
+  .site-nav a {
     display: none;
   }
 }

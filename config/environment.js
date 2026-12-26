@@ -25,6 +25,10 @@ module.exports = function (environment) {
     },
   };
 
+  // The languages visitors are offered. Spanish (es) and Vietnamese (vi) are
+  // written but wait for a reader from each community before they are added.
+  ENV.LANGUAGES = (process.env.LANGUAGES || 'en').split(',');
+
   ENV.GOOGLE_MAP_ID = process.env.GOOGLE_MAP_ID;
   ENV.GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY;
 

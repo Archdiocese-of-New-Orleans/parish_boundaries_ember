@@ -37,6 +37,8 @@ This is a **single-page Ember app (Vite + Embroider)** — all UI logic lives in
 
 **Nearby churches:** `app/utils/nearby.js` finds the churches nearest a position and the parishes that reach into a ZIP code or city.
 
+**Languages:** every piece of visible text is in `app/translations/en.js`, with Spanish and Vietnamese beside it, and is read with `t` from `app/utils/language.js`. A test checks that each language has every key. Only the languages in the `LANGUAGES` build variable (default `en`) are offered to visitors; adding `?lang=es` or `?lang=vi` to the address previews one that is not offered yet. The language is fixed when the page loads, because Google's map can't change it later, so the switch reloads the page.
+
 ## Environment Setup
 
 Requires a `.env` file in the project root:
@@ -45,6 +47,7 @@ Requires a `.env` file in the project root:
 GOOGLE_MAPS_API_KEY=<key>
 GOOGLE_MAP_ID=<id>
 HOST=https://parish-boundaries.herokuapp.com
+LANGUAGES=en          # add es and vi once each has been reviewed
 ```
 
 For local development, the backend is expected at `localhost:3000`. `HOST` in `.env` sets the production API URL.

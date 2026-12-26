@@ -1,14 +1,17 @@
 import pageTitle from 'ember-page-title/helpers/page-title';
+import { fn } from '@ember/helper';
+import { on } from '@ember/modifier';
 import ParishBoundaries from '../components/parish-boundaries.gjs';
+import { choices, chooseLanguage, t } from '../utils/language';
 
 <template>
-  {{pageTitle "Find Your Catholic Parish | Archdiocese of New Orleans"}}
+  {{pageTitle (t "title")}}
 
   <div class="page">
     <header class="site-header">
       <a href="https://nolacatholic.org/">
         <img
-          alt="Archdiocese of New Orleans"
+          alt={{t "archdiocese"}}
           src="/images/logo-1.jpg"
           width="349"
           height="104"
@@ -16,6 +19,15 @@ import ParishBoundaries from '../components/parish-boundaries.gjs';
         />
       </a>
       <nav class="site-nav">
+        {{#each (choices) as |choice|}}
+          <button
+            type="button"
+            class="language"
+            lang={{choice.code}}
+            aria-current={{if choice.isCurrent "true"}}
+            {{on "click" (fn chooseLanguage choice.code)}}
+          >{{choice.name}}</button>
+        {{/each}}
         <a href="https://nolacatholic.org">NOLA Catholic</a>
       </nav>
     </header>

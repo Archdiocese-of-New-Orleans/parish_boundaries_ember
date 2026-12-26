@@ -8,8 +8,8 @@ export function milesBetween(a, b) {
   return Math.hypot(a.lat - b.lat, east) * MILES_PER_DEGREE;
 }
 
-export function formatMiles(miles) {
-  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} mi`;
+export function formatMiles(miles, unit = 'mi') {
+  return `${miles < 10 ? miles.toFixed(1) : Math.round(miles)} ${unit}`;
 }
 
 // The closest churches to a position, nearest first, each with its distance.
