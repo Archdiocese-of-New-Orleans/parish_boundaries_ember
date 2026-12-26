@@ -154,12 +154,13 @@ a:hover {
 .map-area {
   position: relative;
   flex: 1;
+  min-height: 240px;
 }
 
+/* On phones the map takes whatever the header and the search box leave. */
 .parish-map {
-  width: 100%;
-  height: 70vh;
-  min-height: 360px;
+  position: absolute;
+  inset: 0;
 }
 
 .map-message {
@@ -192,11 +193,6 @@ a:hover {
     padding: 24px;
     overflow-y: auto;
   }
-
-  .parish-map {
-    height: 100%;
-    min-height: 0;
-  }
 }
 
 @media (min-width: 1200px) {
@@ -208,11 +204,6 @@ a:hover {
 @media (max-width: 480px) {
   .site-header {
     justify-content: center;
-    padding: 10px 16px;
-  }
-
-  .site-logo {
-    height: 56px;
   }
 
   .site-nav {
@@ -312,10 +303,45 @@ button.primary:hover:enabled {
 }
 
 button.secondary {
-  width: 100%;
-  margin-top: 10px;
   color: var(--navy);
   background-color: #fff;
+}
+
+/* Use my location, and the layers, which open as a sheet under the row. */
+.tools {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.tools > button {
+  flex: 1;
+}
+
+.tools > .layers-button {
+  flex: none;
+}
+
+.layers-button[aria-expanded="true"] {
+  background-color: var(--navy-tint);
+}
+
+.layers-body {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  z-index: 3;
+  padding: 14px 16px;
+  border: 1px solid var(--control-line);
+  border-radius: var(--radius);
+  background-color: #fff;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 30%);
+}
+
+.layers-body fieldset:first-child {
+  margin-top: 0;
 }
 
 button.secondary:hover:enabled {
@@ -639,5 +665,50 @@ button.notice-close {
 @media (prefers-reduced-motion: reduce) {
   .parish-card {
     animation: none;
+  }
+}
+
+/* Phones open on the search box and the map, with nothing to scroll past. */
+@media (max-width: 767px) {
+  .page {
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .site-header {
+    padding: 8px 16px;
+  }
+
+  .site-logo {
+    height: 44px;
+  }
+
+  .site-footer,
+  .hint {
+    display: none;
+  }
+
+  .finder-panel {
+    padding: 10px 12px;
+  }
+
+  /* Still read out by screen readers; the placeholder says the same. */
+  .finder-panel h1,
+  .search label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .tools {
+    margin-top: 8px;
+  }
+
+  .status,
+  .notice {
+    margin-top: 8px;
   }
 }
