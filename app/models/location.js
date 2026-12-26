@@ -13,7 +13,7 @@ export default class LocationModel extends Model {
   @attr lng;
   @attr('boolean') flag; //when type is school and flag is true then is a high school
   @attr color;
-  @attr website; // schools and offices only
+  @attr website;
   @attr streetView; // where the camera is and how to aim it, if there’s a good photo
   @attr('date') createdAt;
   @attr('date') updatedAt;

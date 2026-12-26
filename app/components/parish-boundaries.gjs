@@ -83,11 +83,7 @@ export default class ParishBoundariesComponent extends Component {
         >
           Use my location
         </button>
-        <p class="hint">
-          Your browser will ask for permission. Choose
-          <strong>Allow</strong>
-          to center the map on you. We only use it to show parishes near you.
-        </p>
+        <p class="hint">We only use your location to show your parish.</p>
 
         <div role="status">
           {{#if this.statusMessage}}
@@ -116,23 +112,34 @@ export default class ParishBoundariesComponent extends Component {
           <section class="parish-card" aria-label="Parish details">
             <p class="parish-card-intro">{{this.selected.intro}}</p>
             <h2>{{this.selected.boundary.properties.name}}</h2>
+            {{#if this.isWelcomed}}
+              <p class="parish-card-welcome">You’re welcome here.</p>
+            {{/if}}
             {{#if this.church}}
               <div {{this.cardPhoto this.church}}></div>
             {{/if}}
-            <p class="parish-card-links">
-              {{#if this.church}}
+            <a
+              class="parish-card-main"
+              href={{this.parishInfoUrl}}
+              target="_blank"
+              rel="noopener noreferrer"
+            >Mass times and parish details</a>
+            {{#if this.church}}
+              <p class="parish-card-links">
                 <a
                   href={{this.directionsUrl}}
                   target="_blank"
                   rel="noopener noreferrer"
                 >Get directions</a>
-              {{/if}}
-              <a
-                href={{this.parishInfoUrl}}
-                target="_blank"
-                rel="noopener noreferrer"
-              >Parish information</a>
-            </p>
+                {{#if this.church.website}}
+                  <a
+                    href={{this.church.website}}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >Parish website</a>
+                {{/if}}
+              </p>
+            {{/if}}
             {{#if this.church}}
               <p>
                 {{this.church.name}}<br />
@@ -439,6 +446,11 @@ export default class ParishBoundariesComponent extends Component {
     return findChurch(this.selected.boundary, this.churches);
   }
 
+  // Someone who looked up where they live, not someone exploring the map.
+  get isWelcomed() {
+    return this.selected.intro !== CLICKED;
+  }
+
   get directionsUrl() {
     const { address, city, state, zip } = this.church;
     const destination = `${address}, ${city}, ${state} ${zip}`;
@@ -595,7 +607,7 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   async showParishAtVisitor(position) {
-    if (!(await this.selectAt(position, 'You’re in'))) {
+    if (!(await this.selectAt(position, 'Your parish is'))) {
       this.statusMessage =
         'You’re not inside a parish boundary on this map. Click a parish to see its details.';
     }
