@@ -85,7 +85,7 @@ function polygons({ geometry }) {
     : [geometry.coordinates];
 }
 
-function contains(feature, position) {
+export function contains(feature, position) {
   return polygons(feature).some(
     ([outline, ...holes]) =>
       isInRing(outline, position) &&
