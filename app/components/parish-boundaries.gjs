@@ -403,6 +403,11 @@ export default class ParishBoundariesComponent extends Component {
       center: { lat: 29.987571, lng: -90.210292 },
       zoom: 12,
       clickableIcons: false,
+      // On phones a popup is nearly as wide as the map, and its name would
+      // open under these buttons at the top.
+      mapTypeControlOptions: window.matchMedia(PHONE).matches
+        ? { position: google.maps.ControlPosition.LEFT_BOTTOM }
+        : undefined,
     });
 
     this.geocoder = new google.maps.Geocoder();
@@ -563,7 +568,19 @@ export default class ParishBoundariesComponent extends Component {
     if (boundary === this.selected?.boundary) return;
 
     this.select(boundary, CLICKED);
-    this.map.fitBounds(boxAround(boundary));
+    this.map.fitBounds(boxAround(boundary), this.roomForCard());
+  }
+
+  // On phones the card is over the bottom of the map, up to half the screen.
+  // The space to leave there, so a parish that is fitted on the map is not
+  // behind it.
+  roomForCard() {
+    if (!window.matchMedia(PHONE).matches) return undefined;
+
+    const map = this.mapElement.getBoundingClientRect();
+    const covered = map.bottom - window.innerHeight / 2;
+    // Never so much that there is no map left to fit the parish in.
+    return { bottom: Math.max(0, Math.min(covered, map.height - 120)) };
   }
 
   @action

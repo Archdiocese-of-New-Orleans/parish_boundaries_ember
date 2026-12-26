@@ -30,6 +30,7 @@ export function setupFakeGoogleMaps(hooks) {
         super();
         this.center = options.center;
         this.zoom = options.zoom;
+        this.options = options;
         created.maps.push(this);
       }
       setCenter(center) {
@@ -44,8 +45,9 @@ export function setupFakeGoogleMaps(hooks) {
       panBy(x, y) {
         this.pannedBy = { x, y };
       }
-      fitBounds(bounds) {
+      fitBounds(bounds, padding) {
         this.fittedTo = bounds;
+        this.fitPadding = padding;
       }
       getCenter() {
         return latLng(this.center);
@@ -116,6 +118,7 @@ export function setupFakeGoogleMaps(hooks) {
     window.google = {
       maps: {
         Map: FakeMap,
+        ControlPosition: { LEFT_BOTTOM: 'left bottom' },
         Data: FakeData,
         InfoWindow: FakeInfoWindow,
         Geocoder: FakeGeocoder,

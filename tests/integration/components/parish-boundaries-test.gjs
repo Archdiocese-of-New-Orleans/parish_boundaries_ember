@@ -740,6 +740,38 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom('.parish-card img').doesNotExist();
   });
 
+  // Opens a link to a parish on a screen of the given kind.
+  async function openLink(context, phone) {
+    const { matchMedia } = window;
+    window.matchMedia = () => ({ matches: phone });
+    try {
+      context.link.slug = 'st-clement-of-rome-parish';
+      await context.renderMap();
+    } finally {
+      window.matchMedia = matchMedia;
+    }
+  }
+
+  test('on a phone a linked parish is fitted above the card', async function (assert) {
+    await openLink(this, true);
+
+    assert.dom('.parish-card h2').hasText('St. Clement of Rome Parish');
+    assert.true(this.map.fitPadding.bottom > 0);
+    assert.strictEqual(
+      this.map.options.mapTypeControlOptions.position,
+      'left bottom',
+      'the map buttons are out of the way of a popup',
+    );
+  });
+
+  test('on a wide screen a linked parish uses the whole map', async function (assert) {
+    await openLink(this, false);
+
+    assert.ok(this.map.fittedTo);
+    assert.strictEqual(this.map.fitPadding, undefined);
+    assert.strictEqual(this.map.options.mapTypeControlOptions, undefined);
+  });
+
   // Finds the visitor on a screen of the given kind, with the middle of the map,
   // where the marker is, below the top of the card.
   async function locateUnderCard(context, phone) {
