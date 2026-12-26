@@ -62,6 +62,8 @@ export default {
   streetView: 'Xem xung quanh bằng Street View',
   placesHere: '{count} địa điểm ở đây',
   groupTitle: '{count} địa điểm. Bấm để xem.',
+  yourLocation: 'Vị trí của bạn',
+  searchedPlace: 'Địa điểm bạn đã tìm',
   findingLocation: 'Đang tìm vị trí của bạn…',
   visitorOutside:
     'Bạn không ở trong ranh giới giáo xứ nào trên bản đồ này. Đây là các nhà thờ gần nhất.',

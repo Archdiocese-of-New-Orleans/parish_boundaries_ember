@@ -137,9 +137,20 @@ export function setupFakeGoogleMaps(hooks) {
     // Shows every pin on its own; a test can call the options to make a group.
     googleMaps.groupPins = (options) => {
       created.groupPins = options;
-      const show = (map) => (markers) =>
-        markers.forEach((marker) => (marker.map = map));
-      return { addMarkers: show(options.map), removeMarkers: show(null) };
+      // The pins it has been given, which are the ones it could group.
+      created.grouped = new Set();
+      return {
+        addMarkers: (markers) =>
+          markers.forEach((marker) => {
+            marker.map = options.map;
+            created.grouped.add(marker);
+          }),
+        removeMarkers: (markers) =>
+          markers.forEach((marker) => {
+            marker.map = null;
+            created.grouped.delete(marker);
+          }),
+      };
     };
     this.google = created;
 

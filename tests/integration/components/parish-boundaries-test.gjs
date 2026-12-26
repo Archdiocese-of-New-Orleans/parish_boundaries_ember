@@ -354,6 +354,77 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.infoWindow.anchor, marker);
   });
 
+  test('each pin is drawn for its kind of place and carries its name', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const [church, school, office] = this.google.markers;
+
+    assert.dom(church.content).hasClass('pin-parish');
+    assert.dom(school.content).hasClass('pin-school');
+    assert.dom(office.content).hasClass('pin-office');
+    assert.dom('svg', church.content).hasAttribute('aria-hidden', 'true');
+    assert.dom('img', church.content).doesNotExist();
+    assert.strictEqual(church.title, 'St. Rita - Harahan');
+    assert.strictEqual(school.title, 'St. Rita School');
+    assert.strictEqual(office.title, 'Chancery');
+  });
+
+  test('the church of the parish that is showing stands out', async function (assert) {
+    await this.renderMap();
+    await this.moveMap();
+    const [church, school] = this.google.markers;
+    assert.dom(church.content).doesNotHaveClass('pin-selected');
+
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+    await settled();
+
+    assert.dom('.parish-card h2').hasText('St. Rita Parish');
+    assert.dom(church.content).hasClass('pin-selected');
+    assert.true(church.zIndex > 0, 'in front of the other pins');
+    assert.dom(school.content).doesNotHaveClass('pin-selected');
+    assert.false(
+      this.google.grouped.has(church),
+      'kept out of the numbered groups',
+    );
+    assert.strictEqual(church.map, this.map);
+
+    await click('#parishes');
+    assert.strictEqual(church.map, null, 'hidden with the other churches');
+    await click('#parishes');
+    assert.strictEqual(church.map, this.map);
+
+    await click('.parish-card .notice-close');
+    assert.true(this.google.grouped.has(church));
+    assert.strictEqual(church.map, this.map);
+    assert.dom(church.content).doesNotHaveClass('pin-selected');
+    assert.strictEqual(church.zIndex, null);
+  });
+
+  test('a church pin that arrives after its parish was picked stands out', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+    await settled();
+
+    this.map.trigger('bounds_changed');
+    await waitUntil(() => this.google.markers.length === LOCATIONS.length + 1, {
+      timeout: 3000,
+    });
+    await settled();
+
+    const church = this.google.markers.find(
+      ({ title }) => title === 'St. Rita - Harahan',
+    );
+    assert.dom(church.content).hasClass('pin-selected');
+  });
+
   test('a school popup links to its website and the School Finder', async function (assert) {
     await this.renderMap();
     await this.moveMap();
@@ -531,6 +602,8 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
     const searched = this.google.markers.at(-1);
     assert.strictEqual(searched.position, location);
+    assert.dom(searched.content).hasClass('pin-here');
+    assert.strictEqual(searched.title, 'The place you searched for');
     // Google stacks the church pins by their place on the screen, in pixels.
     assert.true(searched.zIndex < -10000);
   });
@@ -841,6 +914,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.locationRequests, 1);
     assert.deepEqual(this.map.center, { lat: 29.95, lng: -90.07 });
     assert.deepEqual(this.google.markers[0].position, this.map.center);
+    assert.strictEqual(this.google.markers[0].title, 'Your location');
     assert.dom('.parish-card-intro').hasText('Your parish is');
     assert.dom('.parish-card-welcome').hasText('You’re welcome here.');
   });
