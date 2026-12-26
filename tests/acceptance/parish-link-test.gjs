@@ -9,7 +9,11 @@ const SHAPES = {
   features: [
     {
       type: 'Feature',
-      properties: { name: 'St. Rita Parish', locationId: 248 },
+      properties: {
+        name: 'St. Rita Parish',
+        locationId: 248,
+        slug: 'st-rita-parish-new-orleans',
+      },
       geometry: {
         type: 'Polygon',
         coordinates: [
@@ -41,7 +45,7 @@ module('Acceptance | parish link', function (hooks) {
   });
 
   test('a parish has its own address, which opens it', async function (assert) {
-    await visit('/parish/248-st-rita-parish');
+    await visit('/parish/st-rita-parish-new-orleans');
 
     assert.strictEqual(await this.cardShows(), 'St. Rita Parish');
     assert.deepEqual(this.google.maps[0].fittedTo, {
@@ -55,7 +59,7 @@ module('Acceptance | parish link', function (hooks) {
     assert.strictEqual(currentURL(), '/');
   });
 
-  test('the number finds a parish that has been renamed', async function (assert) {
+  test('a link from when they led with a number still works', async function (assert) {
     await visit('/parish/248-an-older-name');
 
     assert.strictEqual(await this.cardShows(), 'St. Rita Parish');
@@ -69,7 +73,7 @@ module('Acceptance | parish link', function (hooks) {
     parishes.trigger('click', { feature: { getId: () => 0 } });
     await settled();
 
-    assert.strictEqual(currentURL(), '/parish/248-st-rita-parish');
+    assert.strictEqual(currentURL(), '/parish/st-rita-parish-new-orleans');
     assert.strictEqual(await this.cardShows(), 'St. Rita Parish');
   });
 
