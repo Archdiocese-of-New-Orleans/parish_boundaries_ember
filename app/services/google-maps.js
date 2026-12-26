@@ -2,6 +2,7 @@ import Service from '@ember/service';
 import { setOptions, importLibrary } from '@googlemaps/js-api-loader';
 import { MarkerClusterer } from '@googlemaps/markerclusterer';
 import config from '../config/environment';
+import { language } from '../utils/language';
 
 const STREET_VIEW_URL = 'https://maps.googleapis.com/maps/api/streetview';
 
@@ -10,7 +11,11 @@ export default class GoogleMapsService extends Service {
 
   load() {
     if (!this._promise) {
-      setOptions({ key: config.GOOGLE_MAPS_API_KEY, version: 'weekly' });
+      setOptions({
+        key: config.GOOGLE_MAPS_API_KEY,
+        version: 'weekly',
+        language: language(),
+      });
       this._promise = Promise.all([
         importLibrary('maps'),
         importLibrary('marker'),

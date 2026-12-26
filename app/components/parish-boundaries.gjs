@@ -6,6 +6,7 @@ import { registerDestructor } from '@ember/destroyable';
 import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
+import { t } from '../utils/language';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import AddressSearch from './address-search';
@@ -26,9 +27,6 @@ import {
   schoolFinderUrl,
 } from '../utils/parish-finder';
 
-const HOW_TO_ALLOW =
-  'To use your location instead, open the site settings in your browser (usually the icon beside the web address), set Location to Allow, then reload this page.';
-
 // Results that are one spot. A city or ZIP code can cover several parishes.
 const EXACT_PLACES = [
   'street_address',
@@ -45,8 +43,9 @@ const RED = '#a3262a';
 
 const PERMISSION_DENIED = 1;
 
-// Introduces the card of a parish clicked on the map, which has no marker.
-const CLICKED = 'Selected parish';
+// How a parish came to be showing, which decides how its card introduces it.
+const CLICKED = { kind: 'clicked' };
+const VISITOR = { kind: 'visitor' };
 
 // A city can cover dozens of parishes; a street address is the way to narrow it.
 const AREA_LIMIT = 8;
@@ -60,21 +59,14 @@ const SAME_PLACE = 0.001;
 // Matches the width in app.css where the parish card sits over the map.
 const PHONE = '(max-width: 767px)';
 
-const NOTICES = {
-  denied: {
-    title: 'We can’t see your location',
-    text: 'That’s okay. You can still find your parish by typing your address in the search box above.',
-    help: HOW_TO_ALLOW,
-  },
-  unavailable: {
-    title: 'We couldn’t find your location',
-    text: 'Your device didn’t tell us where you are. Try again, or type your address in the search box above.',
-  },
-  outside: {
-    title: 'You seem to be outside our area',
-    text: 'This map covers the Archdiocese of New Orleans. To look up a parish here, type an address in the search box above.',
-  },
-};
+// What to say when the visitor's location can't be used.
+function noticeFor(kind) {
+  return {
+    title: t(`${kind}Title`),
+    text: t(`${kind}Text`),
+    help: kind === 'denied' ? t('deniedHelp') : null,
+  };
+}
 
 // Churches or parishes to choose from. One with a shape opens its card; a
 // church without one links to its page.
@@ -104,7 +96,7 @@ export default class ParishBoundariesComponent extends Component {
   <template>
     <div class="finder">
       <section class="finder-panel">
-        <h1>Find your Parish</h1>
+        <h1>{{t "heading"}}</h1>
 
         <AddressSearch
           @disabled={{this.isNotReady}}
@@ -119,7 +111,7 @@ export default class ParishBoundariesComponent extends Component {
             disabled={{this.isNotReady}}
             {{on "click" this.locate}}
           >
-            Use my location
+            {{t "useMyLocation"}}
           </button>
           {{! Mostly for staff, so it stays out of the way of finding a parish. }}
           <button
@@ -129,11 +121,11 @@ export default class ParishBoundariesComponent extends Component {
             aria-controls="layers"
             {{on "click" this.toggleLayers}}
           >
-            Map layers
+            {{t "mapLayers"}}
           </button>
           <div id="layers" class="layers-body" hidden={{this.isLayersClosed}}>
             <fieldset class="switch">
-              <legend>Boundaries</legend>
+              <legend>{{t "boundaries"}}</legend>
               <div class="switch-options">
                 <input
                   type="radio"
@@ -142,7 +134,7 @@ export default class ParishBoundariesComponent extends Component {
                   checked={{this.boundaries}}
                   {{on "change" this.showParishes}}
                 />
-                <label for="show-parishes">Parishes</label>
+                <label for="show-parishes">{{t "parishes"}}</label>
                 <input
                   type="radio"
                   id="show-deaneries"
@@ -150,12 +142,12 @@ export default class ParishBoundariesComponent extends Component {
                   checked={{this.isShowingDeaneries}}
                   {{on "change" this.showDeaneries}}
                 />
-                <label for="show-deaneries">Deaneries</label>
+                <label for="show-deaneries">{{t "deaneries"}}</label>
               </div>
             </fieldset>
 
             <fieldset class="checks">
-              <legend>Show on map</legend>
+              <legend>{{t "showOnMap"}}</legend>
               <label for="parishes">
                 <input
                   type="checkbox"
@@ -163,7 +155,7 @@ export default class ParishBoundariesComponent extends Component {
                   checked={{this.isParishesChecked}}
                   {{on "change" this.parishesSelected}}
                 />
-                Churches
+                {{t "churches"}}
               </label>
               <label for="schools">
                 <input
@@ -172,7 +164,7 @@ export default class ParishBoundariesComponent extends Component {
                   checked={{this.isSchoolsChecked}}
                   {{on "change" this.schoolsSelected}}
                 />
-                Schools
+                {{t "schools"}}
               </label>
               <label for="offices">
                 <input
@@ -181,12 +173,12 @@ export default class ParishBoundariesComponent extends Component {
                   checked={{this.isOfficesChecked}}
                   {{on "change" this.officesSelected}}
                 />
-                Offices
+                {{t "offices"}}
               </label>
             </fieldset>
           </div>
         </div>
-        <p class="hint">We only use your location to show your parish.</p>
+        <p class="hint">{{t "locationHint"}}</p>
 
         <div role="status">
           {{#if this.statusMessage}}
@@ -202,7 +194,7 @@ export default class ParishBoundariesComponent extends Component {
               <button
                 type="button"
                 class="notice-close"
-                aria-label="Close message"
+                aria-label={{t "closeMessage"}}
                 {{on "click" this.closeNotice}}
               >
                 ×
@@ -212,11 +204,11 @@ export default class ParishBoundariesComponent extends Component {
         </div>
 
         {{#if this.selected}}
-          <section class="parish-card" aria-label="Parish details">
-            <p class="parish-card-intro">{{this.selected.intro}}</p>
+          <section class="parish-card" aria-label={{t "parishDetails"}}>
+            <p class="parish-card-intro">{{this.intro}}</p>
             <h2>{{this.selected.boundary.properties.name}}</h2>
             {{#if this.isWelcomed}}
-              <p class="parish-card-welcome">You’re welcome here.</p>
+              <p class="parish-card-welcome">{{t "welcome"}}</p>
             {{/if}}
             {{#if this.church}}
               <div {{this.cardPhoto this.church}}></div>
@@ -226,27 +218,27 @@ export default class ParishBoundariesComponent extends Component {
               href={{this.parishInfoUrl}}
               target="_blank"
               rel="noopener noreferrer"
-            >Mass times and parish details</a>
+            >{{t "massTimes"}}</a>
             <p class="parish-card-links">
               {{#if this.church.phone}}
-                <a href={{this.phoneUrl}}>Call {{this.church.phone}}</a>
+                <a href={{this.phoneUrl}}>{{this.callText}}</a>
               {{/if}}
               {{#if this.church}}
                 <a
                   href={{this.directionsUrl}}
                   target="_blank"
                   rel="noopener noreferrer"
-                >Get directions</a>
+                >{{t "directions"}}</a>
                 {{#if this.church.website}}
                   <a
                     href={{this.church.website}}
                     target="_blank"
                     rel="noopener noreferrer"
-                  >Parish website</a>
+                  >{{t "parishWebsite"}}</a>
                 {{/if}}
               {{/if}}
               <button type="button" class="share" {{on "click" this.share}}>
-                Share
+                {{t "share"}}
               </button>
               <span
                 class="share-note"
@@ -268,13 +260,13 @@ export default class ParishBoundariesComponent extends Component {
             <button
               type="button"
               class="notice-close"
-              aria-label="Close parish details"
+              aria-label={{t "closeParishDetails"}}
               {{on "click" this.clearSelection}}
             >
               ×
             </button>
             {{#if this.alsoNearby.length}}
-              <h3>Also nearby</h3>
+              <h3>{{t "alsoNearby"}}</h3>
               <PlaceList
                 @items={{this.alsoNearby}}
                 @onPick={{this.pickNearby}}
@@ -292,18 +284,14 @@ export default class ParishBoundariesComponent extends Component {
             <button
               type="button"
               class="notice-close"
-              aria-label="Close list"
+              aria-label={{t "closeList"}}
               {{on "click" this.clearSelection}}
             >
               ×
             </button>
             <PlaceList @items={{this.listItems}} @onPick={{this.pickNearby}} />
             {{#if this.listMore}}
-              <p>
-                and
-                {{this.listMore}}
-                more. Add a street address to find the exact parish.
-              </p>
+              <p>{{this.andMore}}</p>
             {{/if}}
           </section>
         {{/if}}
@@ -366,8 +354,8 @@ export default class ParishBoundariesComponent extends Component {
   // On phones the card is over the bottom of the map. Moves the map so the card
   // doesn’t hide the marker for the visitor or for the address searched.
   uncoverMarker(card) {
-    const { intro } = this.selected;
-    if (intro === CLICKED || !window.matchMedia(PHONE).matches) return;
+    if (this.selected.how === CLICKED || !window.matchMedia(PHONE).matches)
+      return;
 
     const map = this.mapElement.getBoundingClientRect();
     const markerY = map.top + map.height / 2;
@@ -386,7 +374,7 @@ export default class ParishBoundariesComponent extends Component {
     try {
       await this.googleMaps.load();
     } catch {
-      this.mapMessage = 'The map couldn’t load. Please reload this page.';
+      this.mapMessage = t('mapFailed');
       return;
     }
     this.mapElement = element;
@@ -464,7 +452,7 @@ export default class ParishBoundariesComponent extends Component {
     const numeral = name.match(/^Deanery ([IVX]+)\b/)?.[1];
     this.deansLoaded.then((deans) => {
       const dean = deans.find((dean) => dean.numeral === numeral);
-      if (dean?.deanName) addLine(details, `Dean: ${dean.deanName}`);
+      if (dean?.deanName) addLine(details, t('dean', { name: dean.deanName }));
       if (dean?.deanPhone) addLine(details, dean.deanPhone);
     });
     return details;
@@ -477,8 +465,7 @@ export default class ParishBoundariesComponent extends Component {
       this.parishBoundariesLayer.addGeoJson(geoJson);
       this.features = geoJson.features;
     } catch {
-      this.mapMessage =
-        'The parish boundaries couldn’t load. Please reload this page.';
+      this.mapMessage = t('boundariesFailed');
     }
   }
 
@@ -535,15 +522,15 @@ export default class ParishBoundariesComponent extends Component {
     }
     try {
       await navigator.clipboard.writeText(url);
-      this.shareNote = 'Link copied.';
+      this.shareNote = t('linkCopied');
     } catch {
       this.shareNote = url;
     }
   }
 
   // `position` is where the visitor or their address is, when that is known.
-  select(boundary, intro, position = null) {
-    this.selected = { boundary, intro, position };
+  select(boundary, how, position = null) {
+    this.selected = { boundary, how, position };
     this.list = null;
     this.shareNote = null;
     this.parishLink.show(slugFor(boundary));
@@ -560,7 +547,7 @@ export default class ParishBoundariesComponent extends Component {
   }
 
   // Selects the parish at a position. Returns whether there is one.
-  async selectAt(position, intro) {
+  async selectAt(position, how) {
     this.clearSelection();
     this._latestPosition = position;
     await this.boundariesLoaded;
@@ -569,9 +556,9 @@ export default class ParishBoundariesComponent extends Component {
 
     const boundary = findBoundary(this.features, position);
     if (boundary) {
-      this.select(boundary, intro, position);
+      this.select(boundary, how, position);
     } else {
-      this.list = { title: 'Nearest churches', position };
+      this.list = { title: t('nearestChurches'), position };
       this.loadChurches.perform();
     }
     return Boolean(boundary);
@@ -586,7 +573,7 @@ export default class ParishBoundariesComponent extends Component {
     this.map.fitBounds(box);
     await this.boundariesLoaded;
     if (this._latestPosition !== box) return;
-    this.list = { title: 'Parishes in and around this area', box };
+    this.list = { title: t('parishesInArea'), box };
   }
 
   churchItems(position, count, except) {
@@ -595,7 +582,7 @@ export default class ParishBoundariesComponent extends Component {
         const boundary = boundaryOf(this.features, church);
         return {
           name: church.name,
-          distance: formatMiles(miles),
+          distance: formatMiles(miles, t('miles')),
           church,
           // A church inside the parish already showing has nothing new to open.
           boundary: boundary === this.selected?.boundary ? null : boundary,
@@ -657,7 +644,21 @@ export default class ParishBoundariesComponent extends Component {
 
   // Someone who looked up where they live, not someone exploring the map.
   get isWelcomed() {
-    return this.selected.intro !== CLICKED;
+    return this.selected.how !== CLICKED;
+  }
+
+  get intro() {
+    const { kind, address } = this.selected.how;
+    if (kind === 'address') return t('introAddress', { address });
+    return t(kind === 'visitor' ? 'introVisitor' : 'introClicked');
+  }
+
+  get callText() {
+    return t('call', { phone: this.church.phone });
+  }
+
+  get andMore() {
+    return t('andMore', { count: this.listMore });
   }
 
   get phoneUrl() {
@@ -717,7 +718,7 @@ export default class ParishBoundariesComponent extends Component {
     // For example, when the daily limit on photos is reached.
     image.addEventListener('error', () => link.remove());
 
-    link.append(image, 'Look around in Street View');
+    link.append(image, t('streetView'));
     content.append(link);
 
     const photo = await this.googleMaps.findPhoto(location);
@@ -750,7 +751,7 @@ export default class ParishBoundariesComponent extends Component {
       .map((location) => `<li>${nameLink(location)}</li>`)
       .sort();
     this.infoWindow.setContent(
-      `<h2>${names.length} places here</h2><ul class="pin-list">${names.join('')}</ul>`,
+      `<h2>${t('placesHere', { count: names.length })}</h2><ul class="pin-list">${names.join('')}</ul>`,
     );
     this.infoWindow.open(this.map, marker);
   }
@@ -786,17 +787,17 @@ export default class ParishBoundariesComponent extends Component {
       return; // Older browsers can't say; the button still works.
     }
     if (permission.state === 'granted') this.locate();
-    if (permission.state === 'denied') this.notice = NOTICES.denied;
+    if (permission.state === 'denied') this.notice = noticeFor('denied');
   }
 
   @action
   locate() {
     this.notice = null;
     if (!navigator.geolocation) {
-      this.notice = NOTICES.unavailable;
+      this.notice = noticeFor('unavailable');
       return;
     }
-    this.statusMessage = 'Finding your location…';
+    this.statusMessage = t('findingLocation');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         this.statusMessage = null;
@@ -805,40 +806,39 @@ export default class ParishBoundariesComponent extends Component {
           this.showPosition(position);
           this.showParishAtVisitor(position);
         } else {
-          this.notice = NOTICES.outside;
+          this.notice = noticeFor('outside');
         }
       },
       (error) => {
         this.statusMessage = null;
         this.notice =
           error.code === PERMISSION_DENIED
-            ? NOTICES.denied
-            : NOTICES.unavailable;
+            ? noticeFor('denied')
+            : noticeFor('unavailable');
       },
       { timeout: 10000, maximumAge: 60000 },
     );
   }
 
   async showParishAtVisitor(position) {
-    if (!(await this.selectAt(position, 'Your parish is'))) {
-      this.statusMessage =
-        'You’re not inside a parish boundary on this map. These are the nearest churches.';
+    if (!(await this.selectAt(position, VISITOR))) {
+      this.statusMessage = t('visitorOutside');
     }
   }
 
   async showParishForAddress({ location, formattedAddress, types, viewport }) {
-    const address = formattedAddress.replace(/, USA$/, '');
+    const address = formattedAddress.replace(/, (USA|EE\. UU\.|Hoa Kỳ)$/, '');
 
     if (!types.some((type) => EXACT_PLACES.includes(type))) {
       this.clearSelection();
-      this.statusMessage = `Showing ${address}. Add a street address to find the exact parish.`;
+      this.statusMessage = t('areaOnly', { address });
       this.showArea(viewport);
       return;
     }
     this.statusMessage = null;
     const position = { lat: location.lat(), lng: location.lng() };
-    if (!(await this.selectAt(position, `${address} is in`))) {
-      this.statusMessage = `Showing ${address}. It isn’t inside a parish boundary on this map. These are the nearest churches.`;
+    if (!(await this.selectAt(position, { kind: 'address', address }))) {
+      this.statusMessage = t('addressOutside', { address });
     }
   }
 
@@ -898,7 +898,7 @@ export default class ParishBoundariesComponent extends Component {
       this.mapMessage = null;
       return;
     }
-    this.mapMessage = 'Loading…';
+    this.mapMessage = t('loading');
     const center = this.map.getCenter();
     let records;
     try {
@@ -909,8 +909,7 @@ export default class ParishBoundariesComponent extends Component {
         distance: this.currentDistance,
       });
     } catch {
-      this.mapMessage =
-        'We couldn’t load the churches, schools and offices. Move the map to try again.';
+      this.mapMessage = t('locationsFailed');
       return;
     }
 
@@ -970,11 +969,11 @@ export default class ParishBoundariesComponent extends Component {
   @action
   search(address) {
     if (!address.trim()) {
-      this.statusMessage = 'Type an address, city or ZIP code first.';
+      this.statusMessage = t('typeFirst');
       return;
     }
     this.notice = null;
-    this.statusMessage = 'Searching…';
+    this.statusMessage = t('searching');
     this.geocoder.geocode(
       { address: `${address}, Louisiana` },
       (results, status) => {
@@ -992,11 +991,9 @@ export default class ParishBoundariesComponent extends Component {
             viewport: geometry.viewport,
           });
         } else if (status === 'OK' || status === 'ZERO_RESULTS') {
-          this.statusMessage =
-            'We couldn’t find that address. Try adding a city or ZIP code.';
+          this.statusMessage = t('notFound');
         } else {
-          this.statusMessage =
-            'The search isn’t working right now. Please try again in a moment.';
+          this.statusMessage = t('searchDown');
         }
       },
     );
@@ -1031,7 +1028,7 @@ function createGroupMarker({ count, position }) {
   return new google.maps.marker.AdvancedMarkerElement({
     position,
     content,
-    title: `${count} places. Click to see them.`,
+    title: t('groupTitle', { count }),
     zIndex: 1,
   });
 }
@@ -1044,8 +1041,14 @@ function linksHtml(location) {
   if (location.type === 'Parish') return '';
 
   const links = [
-    [`${location.type} website`, location.website],
-    ['School Finder', location.type === 'School' && schoolFinderUrl(location)],
+    [
+      t(location.type === 'School' ? 'schoolWebsite' : 'officeWebsite'),
+      location.website,
+    ],
+    [
+      t('schoolFinder'),
+      location.type === 'School' && schoolFinderUrl(location),
+    ],
   ]
     .filter(([, url]) => url)
     .map(
