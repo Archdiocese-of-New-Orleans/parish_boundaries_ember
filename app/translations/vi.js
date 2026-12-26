@@ -4,6 +4,8 @@ export default {
   languageName: 'Tiếng Việt',
   title: 'Tìm giáo xứ Công giáo của bạn | Tổng Giáo phận New Orleans',
   archdiocese: 'Tổng Giáo phận New Orleans',
+  startOver: 'Tìm giáo xứ của bạn: bắt đầu lại',
+  languages: 'Ngôn ngữ',
   heading: 'Tìm giáo xứ của bạn',
   addressLabel: 'Địa chỉ hoặc địa điểm',
   addressPlaceholder: 'Địa chỉ, thành phố hoặc mã ZIP',

@@ -4,6 +4,8 @@ export default {
   languageName: 'English',
   title: 'Find Your Catholic Parish | Archdiocese of New Orleans',
   archdiocese: 'Archdiocese of New Orleans',
+  startOver: 'Find Your Parish: start over',
+  languages: 'Language',
   heading: 'Find your Parish',
   addressLabel: 'Address or place',
   addressPlaceholder: 'Street address, city or ZIP',

@@ -83,4 +83,11 @@ module('Acceptance | parish link', function (hooks) {
     assert.strictEqual(await this.cardShows(), null);
     assert.strictEqual(currentURL(), '/');
   });
+
+  test('the logo leads back to the start of the app', async function (assert) {
+    await visit('/');
+
+    assert.dom('.site-home').hasAttribute('href', '/');
+    assert.dom('.site-nav a').hasAttribute('href', 'https://nolacatholic.org');
+  });
 });

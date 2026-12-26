@@ -9,7 +9,8 @@ import { choices, chooseLanguage, t } from '../utils/language';
 
   <div class="page">
     <header class="site-header">
-      <a href="https://nolacatholic.org/">
+      {{! A plain link, so it also starts the search over. }}
+      <a href="/" class="site-home" aria-label={{t "startOver"}}>
         <img
           alt={{t "archdiocese"}}
           src="/images/logo-1.jpg"
@@ -19,15 +20,25 @@ import { choices, chooseLanguage, t } from '../utils/language';
         />
       </a>
       <nav class="site-nav">
-        {{#each (choices) as |choice|}}
-          <button
-            type="button"
-            class="language"
-            lang={{choice.code}}
-            aria-current={{if choice.isCurrent "true"}}
-            {{on "click" (fn chooseLanguage choice.code)}}
-          >{{choice.name}}</button>
-        {{/each}}
+        {{#let (choices) as |languages|}}
+          {{#if languages.length}}
+            <div class="languages" role="group" aria-label={{t "languages"}}>
+              {{#each languages as |choice|}}
+                <button
+                  type="button"
+                  class="language"
+                  lang={{choice.code}}
+                  aria-label={{choice.name}}
+                  aria-current={{if choice.isCurrent "true"}}
+                  {{on "click" (fn chooseLanguage choice.code)}}
+                >
+                  <span class="language-name">{{choice.name}}</span>
+                  <span class="language-code">{{choice.code}}</span>
+                </button>
+              {{/each}}
+            </div>
+          {{/if}}
+        {{/let}}
         <a href="https://nolacatholic.org">NOLA Catholic</a>
       </nav>
     </header>
