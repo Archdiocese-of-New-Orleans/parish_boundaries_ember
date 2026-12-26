@@ -341,6 +341,7 @@ export default class ParishBoundariesComponent extends Component {
   features = [];
   pointed = null;
   highlightedPin = null;
+  pickedDeanery = null;
 
   @tracked isReady = false;
   @tracked statusMessage = null;
@@ -406,6 +407,7 @@ export default class ParishBoundariesComponent extends Component {
 
     this.geocoder = new google.maps.Geocoder();
     this.infoWindow = new google.maps.InfoWindow();
+    this.infoWindow.addListener('closeclick', () => this.pickDeanery(null));
     this.pinGroups = this.googleMaps.groupPins({
       map: this.map,
       algorithmOptions: { radius: GROUP_RADIUS, maxZoom: 22 },
@@ -436,6 +438,7 @@ export default class ParishBoundariesComponent extends Component {
     this.parishBoundariesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
       this.infoWindow.close();
+      this.pickDeanery(null);
       this.select(this.features[event.feature.getId()], CLICKED);
     });
 
@@ -446,6 +449,7 @@ export default class ParishBoundariesComponent extends Component {
     this.deaneriesLayer.addListener('click', (event) => {
       if (this._markerClicked) return;
       const name = event.feature.getProperty('name');
+      this.pickDeanery(name);
       this.infoWindow.setContent(this.deaneryDetails(name));
       this.infoWindow.setPosition(event.latLng);
       this.infoWindow.open(this.map);
@@ -495,7 +499,16 @@ export default class ParishBoundariesComponent extends Component {
     }
   }
 
-  // The same quiet look for every shape, so the selected parish stands out.
+  // Tints the deanery whose popup is open, and clears it with `null`. By name,
+  // because the backup copy of the deaneries gives them no ids.
+  pickDeanery(name) {
+    if (name === this.pickedDeanery) return;
+    this.pickedDeanery = name;
+    this.styleLayer(this.deaneriesLayer);
+  }
+
+  // The same quiet look for every shape, so the selected parish stands out,
+  // or the deanery whose popup is open.
   // The parishes listed for a city or ZIP code get a lighter tint, and the one
   // being pointed at in a list a stronger one.
   styleLayer(layer) {
@@ -507,7 +520,9 @@ export default class ParishBoundariesComponent extends Component {
     );
     layer.setStyle((feature) => {
       const id = feature.getId();
-      const isSelected = isParishes && this.selected?.boundary.id === id;
+      const isSelected = isParishes
+        ? this.selected?.boundary.id === id
+        : this.pickedDeanery === feature.getProperty('name');
       const isPointed = isParishes && this.pointed?.id === id && !isSelected;
       const isListed = listed.has(id);
       const isOutlined = isSelected || isPointed || isListed;
@@ -672,6 +687,7 @@ export default class ParishBoundariesComponent extends Component {
   @action
   pickNearby({ boundary, church }) {
     this.infoWindow.close();
+    this.pickDeanery(null);
     this.select(boundary, CLICKED);
     this.map.panTo(
       church ? { lat: church.lat, lng: church.lng } : middleOf(boundary),
@@ -776,6 +792,7 @@ export default class ParishBoundariesComponent extends Component {
           ${linksHtml(location)}
         `;
         this.addPhoto(content, location);
+        this.pickDeanery(null);
         this.infoWindow.setContent(content);
         this.infoWindow.open(this.map, marker);
       });
@@ -824,6 +841,7 @@ export default class ParishBoundariesComponent extends Component {
     const { lat, lng } = bounds.toSpan().toJSON();
     if (Math.max(lat, lng) > SAME_PLACE) {
       this.infoWindow.close();
+      this.pickDeanery(null);
       this.map.fitBounds(bounds);
       return;
     }
@@ -831,6 +849,7 @@ export default class ParishBoundariesComponent extends Component {
       .filter(({ id }) => markers.includes(this.markers.get(id)))
       .map((location) => `<li>${nameLink(location)}</li>`)
       .sort();
+    this.pickDeanery(null);
     this.infoWindow.setContent(
       `<h2>${t('placesHere', { count: names.length })}</h2><ul class="pin-list">${names.join('')}</ul>`,
     );
@@ -1041,6 +1060,8 @@ export default class ParishBoundariesComponent extends Component {
   @action
   showParishes() {
     this.boundaries = true;
+    this.infoWindow.close();
+    this.pickDeanery(null);
     this.deaneriesLayer?.setMap(null);
     this.parishBoundariesLayer?.setMap(this.map);
   }
