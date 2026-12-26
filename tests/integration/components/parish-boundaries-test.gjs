@@ -53,6 +53,26 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
   hooks.beforeEach(function () {
     this.queries = [];
+    // Stands in for the web address, which belongs to the test page here.
+    this.link = {
+      slug: null,
+      shown: [],
+      show(slug) {
+        this.slug = slug;
+        this.shown.push(slug);
+      },
+      onChange(callback) {
+        this.changeTo = (slug) => {
+          this.slug = slug;
+          callback(slug);
+        };
+        return () => {};
+      },
+      urlFor: (slug) => `https://map.example/parish/${slug}`,
+    };
+    this.owner.register('service:parish-link', this.link, {
+      instantiate: false,
+    });
     this.locations = LOCATIONS;
     this.deans = [
       { numeral: 'I', deanName: 'Rev. A. Dean <V.F.>', deanPhone: '555-0100' },
@@ -102,6 +122,20 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.deaneries.map, null);
   });
 
+  test('the layers stay out of the way until they are asked for', async function (assert) {
+    await this.renderMap();
+    assert.dom('#layers').isNotVisible();
+    assert.dom('.layers-button').hasAria('expanded', 'false');
+
+    await click('.layers-button');
+    assert.dom('#layers').isVisible();
+    assert.dom('#layers').includesText('Deaneries');
+    assert.dom('.layers-button').hasAria('expanded', 'true');
+
+    await click('.layers-button');
+    assert.dom('#layers').isNotVisible();
+  });
+
   test('it switches between parish boundaries and deaneries', async function (assert) {
     await this.renderMap();
     assert.dom('#show-parishes').isChecked();
@@ -137,9 +171,73 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.deepEqual(this.parishes.style(other), quiet);
     assert.deepEqual(this.deaneries.style(feature), quiet);
 
-    await click('.parish-card button');
+    await click('.parish-card .notice-close');
     assert.dom('.parish-card').doesNotExist();
     assert.deepEqual(this.parishes.style(feature), quiet);
+  });
+
+  test('the web address follows the parish that is showing', async function (assert) {
+    await this.renderMap();
+    const id = this.parishes.features.findIndex(
+      ({ properties }) => properties.name === 'St. Clement of Rome Parish',
+    );
+
+    this.parishes.trigger('click', { feature: fakeFeature({}, id) });
+    await settled();
+    assert.strictEqual(this.link.slug, 'st-clement-of-rome-parish');
+
+    await click('.parish-card .notice-close');
+    assert.strictEqual(this.link.slug, null);
+  });
+
+  test('a link to a parish opens it, and Back closes it again', async function (assert) {
+    this.locationPermission = 'granted';
+    this.position = { latitude: 29.95, longitude: -90.07 };
+    this.link.slug = 'st-clement-of-rome-parish';
+    await this.renderMap();
+
+    assert.dom('.parish-card h2').hasText('St. Clement of Rome Parish');
+    assert.dom('.parish-card-intro').hasText('Selected parish');
+    assert.strictEqual(this.locationRequests, 0, 'the link wins');
+    const { south, north } = this.map.fittedTo;
+    assert.true(south < north);
+
+    this.link.changeTo(null);
+    await settled();
+    assert.dom('.parish-card').doesNotExist();
+
+    this.link.changeTo('no-such-parish');
+    await settled();
+    assert.dom('.parish-card').doesNotExist();
+    assert.strictEqual(this.link.slug, null, 'the address is put right');
+  });
+
+  test('Share hands the parish link to the phone, or copies it', async function (assert) {
+    const shared = [];
+    const copied = [];
+    const { share, clipboard } = navigator;
+    const set = (name, value) =>
+      Object.defineProperty(navigator, name, { configurable: true, value });
+    set('share', async (data) => shared.push(data));
+    set('clipboard', { writeText: async (text) => copied.push(text) });
+    const url = 'https://map.example/parish/st-clement-of-rome-parish';
+
+    try {
+      this.link.slug = 'st-clement-of-rome-parish';
+      await this.renderMap();
+
+      await click('.share');
+      assert.deepEqual(shared, [{ title: 'St. Clement of Rome Parish', url }]);
+      assert.dom('.share-note').hasNoText();
+
+      set('share', undefined);
+      await click('.share');
+      assert.deepEqual(copied, [url]);
+      assert.dom('.share-note').hasText('Link copied.');
+    } finally {
+      set('share', share);
+      set('clipboard', clipboard);
+    }
   });
 
   test('clicking a deanery shows its dean', async function (assert) {
@@ -406,8 +504,10 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       .dom('.parish-card-intro')
       .hasText('7887 Walmsley Ave, New Orleans, LA 70125 is in');
     assert.dom('.parish-card h2').hasText('St. Rita Parish');
-    // The only St. Rita church in this test is the one in Harahan.
-    assert.dom('.parish-card').doesNotIncludeText('Harahan');
+    // The only St. Rita church in this test is the one in Harahan, which is
+    // offered as a church nearby but not as this parish's own.
+    assert.dom('.parish-card-links').doesNotIncludeText('Get directions');
+    assert.dom('.nearby-list').includesText('St. Rita - Harahan');
   });
 
   test('the marker for an address stays behind the church pins', async function (assert) {
@@ -461,6 +561,25 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.deepEqual(links(), ['Get directions']);
   });
 
+  test('the card has a link that calls the parish office', async function (assert) {
+    this.locations = LOCATIONS.map((location) =>
+      location.type === 'Parish'
+        ? { ...location, phone: '(504) 555-0100' }
+        : location,
+    );
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert
+      .dom('.parish-card-links a')
+      .hasText('Call (504) 555-0100')
+      .hasAttribute('href', 'tel:+15045550100');
+  });
+
   test('the card links to a parish website from the API', async function (assert) {
     this.locations = LOCATIONS.map((location) =>
       location.type === 'Parish'
@@ -475,7 +594,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     });
 
     assert
-      .dom('.parish-card-links a:last-child')
+      .dom('.parish-card-links a:last-of-type')
       .hasText('Parish website')
       .hasAttribute('href', 'https://parish.example.org');
   });
@@ -497,7 +616,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       .hasAttribute('href', 'https://example.com/look');
     assert.dom('.parish-card img').hasAttribute('src', PIXEL);
 
-    await click('.parish-card button');
+    await click('.parish-card .notice-close');
     assert.dom('.pin-photo').doesNotExist();
   });
 
@@ -545,23 +664,89 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.map.pannedBy, undefined);
   });
 
-  test('it does not name a parish for a whole city or outside every boundary', async function (assert) {
+  test('a ZIP code lists the parishes in it, and one opens from the list', async function (assert) {
+    const viewport = { south: 30.42, west: -90.2, north: 30.55, east: -90.0 };
     await this.renderMap();
     await this.searchFor('70433', {
-      geometry: { location: latLng({ lat: 30.47, lng: -90.1 }) },
+      geometry: { location: latLng({ lat: 30.47, lng: -90.1 }), viewport },
       formatted_address: 'Covington, LA 70433, USA',
       types: ['postal_code'],
     });
-    assert.dom('.parish-card').doesNotExist();
-    assert.dom('[role="status"]').includesText('Add a street address');
 
+    assert.dom('.parish-card-intro').doesNotExist();
+    assert.dom('[role="status"]').includesText('Add a street address');
+    assert.deepEqual(this.map.fittedTo, viewport);
+    assert.dom('.nearby-card h2').hasText('Parishes in and around this area');
+    const names = [...document.querySelectorAll('.nearby-list button')].map(
+      (button) => button.textContent.trim(),
+    );
+    assert.true(names.length > 1, names.join(', '));
+    assert.true(names.length <= 8);
+
+    await click('.nearby-list button');
+    assert.dom('.nearby-card').doesNotExist();
+    assert.dom('.parish-card-intro').hasText('Selected parish');
+    assert.dom('.parish-card h2').hasText(names[0]);
+  });
+
+  test('a whole city lists the closest parishes and counts the rest', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('New Orleans', {
+      geometry: {
+        location: latLng({ lat: 29.95, lng: -90.07 }),
+        viewport: { south: 29.87, west: -90.14, north: 30.2, east: -89.63 },
+      },
+      formatted_address: 'New Orleans, LA, USA',
+      types: ['locality'],
+    });
+
+    assert.dom('.nearby-list button').exists({ count: 8 });
+    assert.dom('.nearby-card').includesText('more. Add a street address');
+  });
+
+  test('outside every boundary it offers the nearest churches', async function (assert) {
+    await this.renderMap();
     await this.searchFor('the lake', {
       geometry: { location: latLng({ lat: 30.15, lng: -90.1 }) },
       formatted_address: 'Lake Pontchartrain, Louisiana, USA',
       types: ['establishment'],
     });
-    assert.dom('.parish-card').doesNotExist();
+
+    assert.dom('.parish-card-intro').doesNotExist();
     assert.dom('[role="status"]').includesText('isn’t inside a parish');
+    assert.dom('.nearby-card h2').hasText('Nearest churches');
+    assert.dom('.nearby-list li').exists({ count: 1 }, 'the only church');
+    assert.dom('.nearby-list li').includesText('St. Rita - Harahan');
+    assert.dom('.nearby-distance').hasText('15 mi');
+
+    await click('.nearby-list button');
+    assert.dom('.nearby-card').doesNotExist();
+    assert.dom('.parish-card h2').hasText('St. Rita Parish');
+    assert.deepEqual(this.map.pannedTo, { lat: 29.95, lng: -90.2 });
+  });
+
+  test('the card also offers the next closest churches', async function (assert) {
+    this.locations = [
+      ...LOCATIONS,
+      {
+        id: '9',
+        type: 'Parish',
+        name: 'Somewhere Else',
+        lat: 29.98,
+        lng: -90.15,
+      },
+    ];
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert.dom('.parish-card h3').hasText('Also nearby');
+    assert.dom('.nearby-list li').exists({ count: 1 }, 'not its own church');
+    assert.dom('.nearby-list li').includesText('Somewhere Else');
+    assert.dom('.nearby-distance').hasText('3.6 mi');
   });
 
   test('a failed address search explains what to do', async function (assert) {
