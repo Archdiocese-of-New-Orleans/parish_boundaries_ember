@@ -382,8 +382,23 @@ button.language[aria-current] {
   content: "";
 }
 
+/* A popup reads like the rest of the page, not in Google's small type. */
+.gm-style .gm-style-iw-d {
+  font-family: AlegreyaSans, Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  font-weight: normal;
+  line-height: 1.35;
+  color: var(--text);
+}
+
 .gm-style .gm-style-iw-d h2 {
-  margin-top: 0;
+  margin: 0 0 4px;
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.gm-style .gm-style-iw-d p {
+  margin: 0 0 8px;
 }
 
 .pin-list {
