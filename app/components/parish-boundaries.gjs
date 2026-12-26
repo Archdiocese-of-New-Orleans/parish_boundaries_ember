@@ -228,6 +228,9 @@ export default class ParishBoundariesComponent extends Component {
               rel="noopener noreferrer"
             >Mass times and parish details</a>
             <p class="parish-card-links">
+              {{#if this.church.phone}}
+                <a href={{this.phoneUrl}}>Call {{this.church.phone}}</a>
+              {{/if}}
               {{#if this.church}}
                 <a
                   href={{this.directionsUrl}}
@@ -655,6 +658,10 @@ export default class ParishBoundariesComponent extends Component {
   // Someone who looked up where they live, not someone exploring the map.
   get isWelcomed() {
     return this.selected.intro !== CLICKED;
+  }
+
+  get phoneUrl() {
+    return `tel:+1${this.church.phone.replace(/\D/g, '')}`;
   }
 
   get directionsUrl() {

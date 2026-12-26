@@ -561,6 +561,25 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.deepEqual(links(), ['Get directions']);
   });
 
+  test('the card has a link that calls the parish office', async function (assert) {
+    this.locations = LOCATIONS.map((location) =>
+      location.type === 'Parish'
+        ? { ...location, phone: '(504) 555-0100' }
+        : location,
+    );
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert
+      .dom('.parish-card-links a')
+      .hasText('Call (504) 555-0100')
+      .hasAttribute('href', 'tel:+15045550100');
+  });
+
   test('the card links to a parish website from the API', async function (assert) {
     this.locations = LOCATIONS.map((location) =>
       location.type === 'Parish'
