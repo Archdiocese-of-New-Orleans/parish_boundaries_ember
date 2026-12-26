@@ -110,14 +110,80 @@ export default class ParishBoundariesComponent extends Component {
           @onPick={{this.showPlace}}
         />
 
-        <button
-          type="button"
-          class="secondary"
-          disabled={{this.isNotReady}}
-          {{on "click" this.locate}}
-        >
-          Use my location
-        </button>
+        <div class="tools">
+          <button
+            type="button"
+            class="secondary"
+            disabled={{this.isNotReady}}
+            {{on "click" this.locate}}
+          >
+            Use my location
+          </button>
+          {{! Mostly for staff, so it stays out of the way of finding a parish. }}
+          <button
+            type="button"
+            class="secondary layers-button"
+            aria-expanded={{if this.isLayersOpen "true" "false"}}
+            aria-controls="layers"
+            {{on "click" this.toggleLayers}}
+          >
+            Map layers
+          </button>
+          <div id="layers" class="layers-body" hidden={{this.isLayersClosed}}>
+            <fieldset class="switch">
+              <legend>Boundaries</legend>
+              <div class="switch-options">
+                <input
+                  type="radio"
+                  id="show-parishes"
+                  name="boundaries"
+                  checked={{this.boundaries}}
+                  {{on "change" this.showParishes}}
+                />
+                <label for="show-parishes">Parishes</label>
+                <input
+                  type="radio"
+                  id="show-deaneries"
+                  name="boundaries"
+                  checked={{this.isShowingDeaneries}}
+                  {{on "change" this.showDeaneries}}
+                />
+                <label for="show-deaneries">Deaneries</label>
+              </div>
+            </fieldset>
+
+            <fieldset class="checks">
+              <legend>Show on map</legend>
+              <label for="parishes">
+                <input
+                  type="checkbox"
+                  id="parishes"
+                  checked={{this.isParishesChecked}}
+                  {{on "change" this.parishesSelected}}
+                />
+                Churches
+              </label>
+              <label for="schools">
+                <input
+                  type="checkbox"
+                  id="schools"
+                  checked={{this.isSchoolsChecked}}
+                  {{on "change" this.schoolsSelected}}
+                />
+                Schools
+              </label>
+              <label for="offices">
+                <input
+                  type="checkbox"
+                  id="offices"
+                  checked={{this.isOfficesChecked}}
+                  {{on "change" this.officesSelected}}
+                />
+                Offices
+              </label>
+            </fieldset>
+          </div>
+        </div>
         <p class="hint">We only use your location to show your parish.</p>
 
         <div role="status">
@@ -229,59 +295,6 @@ export default class ParishBoundariesComponent extends Component {
             {{/if}}
           </section>
         {{/if}}
-
-        <fieldset class="switch">
-          <legend>Boundaries</legend>
-          <div class="switch-options">
-            <input
-              type="radio"
-              id="show-parishes"
-              name="boundaries"
-              checked={{this.boundaries}}
-              {{on "change" this.showParishes}}
-            />
-            <label for="show-parishes">Parishes</label>
-            <input
-              type="radio"
-              id="show-deaneries"
-              name="boundaries"
-              checked={{this.isShowingDeaneries}}
-              {{on "change" this.showDeaneries}}
-            />
-            <label for="show-deaneries">Deaneries</label>
-          </div>
-        </fieldset>
-
-        <fieldset class="checks">
-          <legend>Show on map</legend>
-          <label for="parishes">
-            <input
-              type="checkbox"
-              id="parishes"
-              checked={{this.isParishesChecked}}
-              {{on "change" this.parishesSelected}}
-            />
-            Churches
-          </label>
-          <label for="schools">
-            <input
-              type="checkbox"
-              id="schools"
-              checked={{this.isSchoolsChecked}}
-              {{on "change" this.schoolsSelected}}
-            />
-            Schools
-          </label>
-          <label for="offices">
-            <input
-              type="checkbox"
-              id="offices"
-              checked={{this.isOfficesChecked}}
-              {{on "change" this.officesSelected}}
-            />
-            Offices
-          </label>
-        </fieldset>
       </section>
 
       <div class="map-area">
@@ -318,6 +331,7 @@ export default class ParishBoundariesComponent extends Component {
   // What to offer when there is no single parish to show: the churches nearest
   // a `position`, or the parishes in a `box`.
   @tracked list = null;
+  @tracked isLayersOpen = false;
   @tracked churches = [];
   @tracked isParishesChecked = true;
   @tracked isSchoolsChecked = false;
@@ -782,8 +796,15 @@ export default class ParishBoundariesComponent extends Component {
         { map: this.map, position, zIndex: -100000 },
       );
     }
-    // On phones the map sits below the search box.
-    this.mapElement.scrollIntoView({ block: 'nearest' });
+  }
+
+  get isLayersClosed() {
+    return !this.isLayersOpen;
+  }
+
+  @action
+  toggleLayers() {
+    this.isLayersOpen = !this.isLayersOpen;
   }
 
   get isNotReady() {

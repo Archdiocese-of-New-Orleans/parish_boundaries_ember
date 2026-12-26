@@ -102,6 +102,20 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.deaneries.map, null);
   });
 
+  test('the layers stay out of the way until they are asked for', async function (assert) {
+    await this.renderMap();
+    assert.dom('#layers').isNotVisible();
+    assert.dom('.layers-button').hasAria('expanded', 'false');
+
+    await click('.layers-button');
+    assert.dom('#layers').isVisible();
+    assert.dom('#layers').includesText('Deaneries');
+    assert.dom('.layers-button').hasAria('expanded', 'true');
+
+    await click('.layers-button');
+    assert.dom('#layers').isNotVisible();
+  });
+
   test('it switches between parish boundaries and deaneries', async function (assert) {
     await this.renderMap();
     assert.dom('#show-parishes').isChecked();
