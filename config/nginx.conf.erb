@@ -80,6 +80,14 @@ http {
       add_header Cache-Control "no-cache";
     }
 
+    # A parish link gets the copy of the page with that parish's name in its
+    # title (scripts/share-pages.mjs), for the preview shown when it is shared.
+    # A parish with no copy gets the plain page.
+    location /parish/ {
+      try_files $uri.html /index.html;
+      add_header Cache-Control "no-cache";
+    }
+
     # All other paths fall back to the SPA shell (client-side routing).
     location / {
       try_files $uri /index.html;
