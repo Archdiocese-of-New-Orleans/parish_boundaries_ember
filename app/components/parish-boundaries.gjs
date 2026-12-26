@@ -2,6 +2,7 @@ import Component from '@glimmer/component';
 import { tracked } from '@glimmer/tracking';
 import { action } from '@ember/object';
 import { service } from '@ember/service';
+import { registerDestructor } from '@ember/destroyable';
 import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
@@ -16,6 +17,7 @@ import {
   middleOf,
   nearestChurches,
 } from '../utils/nearby';
+import { boxAround, findBySlug, slugFor } from '../utils/parish-slug';
 import {
   findBoundary,
   findChurch,
@@ -225,8 +227,8 @@ export default class ParishBoundariesComponent extends Component {
               target="_blank"
               rel="noopener noreferrer"
             >Mass times and parish details</a>
-            {{#if this.church}}
-              <p class="parish-card-links">
+            <p class="parish-card-links">
+              {{#if this.church}}
                 <a
                   href={{this.directionsUrl}}
                   target="_blank"
@@ -239,8 +241,15 @@ export default class ParishBoundariesComponent extends Component {
                     rel="noopener noreferrer"
                   >Parish website</a>
                 {{/if}}
-              </p>
-            {{/if}}
+              {{/if}}
+              <button type="button" class="share" {{on "click" this.share}}>
+                Share
+              </button>
+              <span
+                class="share-note"
+                aria-live="polite"
+              >{{this.shareNote}}</span>
+            </p>
             {{#if this.church}}
               <p>
                 {{this.church.name}}<br />
@@ -307,6 +316,7 @@ export default class ParishBoundariesComponent extends Component {
   </template>
   @service store;
   @service googleMaps;
+  @service parishLink;
 
   map = null;
   mapElement = null;
@@ -332,6 +342,7 @@ export default class ParishBoundariesComponent extends Component {
   // a `position`, or the parishes in a `box`.
   @tracked list = null;
   @tracked isLayersOpen = false;
+  @tracked shareNote = null;
   @tracked churches = [];
   @tracked isParishesChecked = true;
   @tracked isSchoolsChecked = false;
@@ -398,7 +409,15 @@ export default class ParishBoundariesComponent extends Component {
 
     this.setupDataLayers();
     this.isReady = true;
-    this.checkLocationPermission();
+
+    registerDestructor(
+      this,
+      this.parishLink.onChange((slug) => this.followLink(slug)),
+    );
+    // A link to a parish shows that parish, wherever the visitor is.
+    const { slug } = this.parishLink;
+    if (slug) this.boundariesLoaded.then(() => this.followLink(slug));
+    else this.checkLocationPermission();
   }
 
   setupDataLayers() {
@@ -485,10 +504,46 @@ export default class ParishBoundariesComponent extends Component {
     });
   }
 
+  // Shows the parish in the web address, when it is not the one showing.
+  followLink(slug) {
+    const boundary = slug ? findBySlug(this.features, slug) : null;
+    if (!boundary) {
+      this.clearSelection();
+      return;
+    }
+    // Going by the shape, because an old link can name it differently.
+    if (boundary === this.selected?.boundary) return;
+
+    this.select(boundary, CLICKED);
+    this.map.fitBounds(boxAround(boundary));
+  }
+
+  @action
+  async share() {
+    const { name } = this.selected.boundary.properties;
+    const url = this.parishLink.urlFor(slugFor(this.selected.boundary));
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: name, url });
+      } catch {
+        // They closed the share sheet.
+      }
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      this.shareNote = 'Link copied.';
+    } catch {
+      this.shareNote = url;
+    }
+  }
+
   // `position` is where the visitor or their address is, when that is known.
   select(boundary, intro, position = null) {
     this.selected = { boundary, intro, position };
     this.list = null;
+    this.shareNote = null;
+    this.parishLink.show(slugFor(boundary));
     this.styleLayer(this.parishBoundariesLayer);
     this.loadChurches.perform();
   }
@@ -497,6 +552,7 @@ export default class ParishBoundariesComponent extends Component {
   clearSelection() {
     this.selected = null;
     this.list = null;
+    this.parishLink.show(null);
     this.styleLayer(this.parishBoundariesLayer);
   }
 

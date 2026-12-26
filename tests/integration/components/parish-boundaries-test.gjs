@@ -53,6 +53,26 @@ module('Integration | Component | parish-boundaries', function (hooks) {
 
   hooks.beforeEach(function () {
     this.queries = [];
+    // Stands in for the web address, which belongs to the test page here.
+    this.link = {
+      slug: null,
+      shown: [],
+      show(slug) {
+        this.slug = slug;
+        this.shown.push(slug);
+      },
+      onChange(callback) {
+        this.changeTo = (slug) => {
+          this.slug = slug;
+          callback(slug);
+        };
+        return () => {};
+      },
+      urlFor: (slug) => `https://map.example/parish/${slug}`,
+    };
+    this.owner.register('service:parish-link', this.link, {
+      instantiate: false,
+    });
     this.locations = LOCATIONS;
     this.deans = [
       { numeral: 'I', deanName: 'Rev. A. Dean <V.F.>', deanPhone: '555-0100' },
@@ -151,9 +171,73 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.deepEqual(this.parishes.style(other), quiet);
     assert.deepEqual(this.deaneries.style(feature), quiet);
 
-    await click('.parish-card button');
+    await click('.parish-card .notice-close');
     assert.dom('.parish-card').doesNotExist();
     assert.deepEqual(this.parishes.style(feature), quiet);
+  });
+
+  test('the web address follows the parish that is showing', async function (assert) {
+    await this.renderMap();
+    const id = this.parishes.features.findIndex(
+      ({ properties }) => properties.name === 'St. Clement of Rome Parish',
+    );
+
+    this.parishes.trigger('click', { feature: fakeFeature({}, id) });
+    await settled();
+    assert.strictEqual(this.link.slug, 'st-clement-of-rome-parish');
+
+    await click('.parish-card .notice-close');
+    assert.strictEqual(this.link.slug, null);
+  });
+
+  test('a link to a parish opens it, and Back closes it again', async function (assert) {
+    this.locationPermission = 'granted';
+    this.position = { latitude: 29.95, longitude: -90.07 };
+    this.link.slug = 'st-clement-of-rome-parish';
+    await this.renderMap();
+
+    assert.dom('.parish-card h2').hasText('St. Clement of Rome Parish');
+    assert.dom('.parish-card-intro').hasText('Selected parish');
+    assert.strictEqual(this.locationRequests, 0, 'the link wins');
+    const { south, north } = this.map.fittedTo;
+    assert.true(south < north);
+
+    this.link.changeTo(null);
+    await settled();
+    assert.dom('.parish-card').doesNotExist();
+
+    this.link.changeTo('no-such-parish');
+    await settled();
+    assert.dom('.parish-card').doesNotExist();
+    assert.strictEqual(this.link.slug, null, 'the address is put right');
+  });
+
+  test('Share hands the parish link to the phone, or copies it', async function (assert) {
+    const shared = [];
+    const copied = [];
+    const { share, clipboard } = navigator;
+    const set = (name, value) =>
+      Object.defineProperty(navigator, name, { configurable: true, value });
+    set('share', async (data) => shared.push(data));
+    set('clipboard', { writeText: async (text) => copied.push(text) });
+    const url = 'https://map.example/parish/st-clement-of-rome-parish';
+
+    try {
+      this.link.slug = 'st-clement-of-rome-parish';
+      await this.renderMap();
+
+      await click('.share');
+      assert.deepEqual(shared, [{ title: 'St. Clement of Rome Parish', url }]);
+      assert.dom('.share-note').hasNoText();
+
+      set('share', undefined);
+      await click('.share');
+      assert.deepEqual(copied, [url]);
+      assert.dom('.share-note').hasText('Link copied.');
+    } finally {
+      set('share', share);
+      set('clipboard', clipboard);
+    }
   });
 
   test('clicking a deanery shows its dean', async function (assert) {
@@ -422,7 +506,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.dom('.parish-card h2').hasText('St. Rita Parish');
     // The only St. Rita church in this test is the one in Harahan, which is
     // offered as a church nearby but not as this parish's own.
-    assert.dom('.parish-card-links').doesNotExist();
+    assert.dom('.parish-card-links').doesNotIncludeText('Get directions');
     assert.dom('.nearby-list').includesText('St. Rita - Harahan');
   });
 
@@ -491,7 +575,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     });
 
     assert
-      .dom('.parish-card-links a:last-child')
+      .dom('.parish-card-links a:last-of-type')
       .hasText('Parish website')
       .hasAttribute('href', 'https://parish.example.org');
   });
@@ -513,7 +597,7 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       .hasAttribute('href', 'https://example.com/look');
     assert.dom('.parish-card img').hasAttribute('src', PIXEL);
 
-    await click('.parish-card button');
+    await click('.parish-card .notice-close');
     assert.dom('.pin-photo').doesNotExist();
   });
 

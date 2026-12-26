@@ -6,4 +6,7 @@ export default class Router extends EmberRouter {
   rootURL = config.rootURL;
 }
 
-Router.map(function () {});
+Router.map(function () {
+  // A link to one parish. The map itself is in the application template.
+  this.route('parish', { path: '/parish/:slug' });
+});
