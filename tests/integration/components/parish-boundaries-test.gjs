@@ -273,6 +273,32 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     }
   });
 
+  test('the deanery whose popup is open is tinted', async function (assert) {
+    await this.renderMap();
+    await click('#show-deaneries');
+    const uptown = fakeFeature({ name: 'Deanery III - Uptown' });
+    const cathedral = fakeFeature({ name: 'Deanery I - Cathedral' });
+    const quiet = this.deaneries.style(uptown);
+    const pick = (feature) =>
+      this.deaneries.trigger('click', { feature, latLng: 'somewhere' });
+
+    pick(uptown);
+    assert.true(this.deaneries.style(uptown).fillOpacity > quiet.fillOpacity);
+    assert.deepEqual(this.deaneries.style(cathedral), quiet);
+
+    pick(cathedral);
+    assert.deepEqual(this.deaneries.style(uptown), quiet, 'one at a time');
+    assert.notDeepEqual(this.deaneries.style(cathedral), quiet);
+
+    this.infoWindow.trigger('closeclick');
+    assert.deepEqual(this.deaneries.style(cathedral), quiet);
+
+    pick(uptown);
+    await click('#show-parishes');
+    assert.strictEqual(this.infoWindow.openedOn, null);
+    assert.deepEqual(this.deaneries.style(uptown), quiet);
+  });
+
   test('a deanery still opens when the deans cannot load', async function (assert) {
     const store = this.owner.lookup('service:store');
     const { query } = store;

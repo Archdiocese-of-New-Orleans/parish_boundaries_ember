@@ -76,8 +76,9 @@ export function setupFakeGoogleMaps(hooks) {
       }
     }
 
-    class FakeInfoWindow {
+    class FakeInfoWindow extends Evented {
       constructor() {
+        super();
         created.infoWindows.push(this);
       }
       setContent(content) {
