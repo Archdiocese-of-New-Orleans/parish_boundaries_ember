@@ -7,7 +7,16 @@ import {
   setupFakeGoogleMaps,
 } from 'parish-boundaries-ember/tests/helpers/fake-google-maps';
 import { setupFakeShapes } from 'parish-boundaries-ember/tests/helpers/fake-shapes';
-import { click, fillIn, render, settled, waitUntil } from '@ember/test-helpers';
+import {
+  blur,
+  click,
+  fillIn,
+  focus,
+  render,
+  settled,
+  triggerEvent,
+  waitUntil,
+} from '@ember/test-helpers';
 import ParishBoundaries from 'parish-boundaries-ember/components/parish-boundaries';
 
 const LOCATIONS = [
@@ -683,10 +692,59 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.true(names.length > 1, names.join(', '));
     assert.true(names.length <= 8);
 
+    // The parishes listed are tinted on the map, and no others.
+    const styleOf = (id) => this.parishes.style(fakeFeature({}, id));
+    const idOf = (name) =>
+      this.parishes.features.find(({ properties }) => properties.name === name)
+        .id;
+    const unlisted = this.parishes.features.find(
+      ({ properties }) => !names.includes(properties.name),
+    );
+    const quiet = styleOf(unlisted.id);
+    const tinted = styleOf(idOf(names[0]));
+    assert.true(tinted.fillOpacity > quiet.fillOpacity);
+    assert.deepEqual(styleOf(idOf(names[1])), tinted);
+    assert.strictEqual(this.link.slug, null, 'none is selected');
+
+    // Pointing at one in the list, or reaching it by keyboard, picks it out.
+    const second = document.querySelectorAll('.nearby-list button')[1];
+    await triggerEvent(second, 'mouseenter');
+    assert.true(styleOf(idOf(names[1])).fillOpacity > tinted.fillOpacity);
+    assert.deepEqual(styleOf(idOf(names[0])), tinted);
+    await triggerEvent(second, 'mouseleave');
+    assert.deepEqual(styleOf(idOf(names[1])), tinted);
+    await focus(second);
+    assert.true(styleOf(idOf(names[1])).fillOpacity > tinted.fillOpacity);
+    await blur(second);
+    assert.deepEqual(styleOf(idOf(names[1])), tinted);
+
     await click('.nearby-list button');
+    assert.deepEqual(styleOf(idOf(names[1])), quiet, 'the tint goes');
     assert.dom('.nearby-card').doesNotExist();
     assert.dom('.parish-card-intro').hasText('Selected parish');
     assert.dom('.parish-card h2').hasText(names[0]);
+  });
+
+  test('a ZIP code inside one parish shows that parish', async function (assert) {
+    const viewport = {
+      south: 29.9495,
+      west: -90.2005,
+      north: 29.9505,
+      east: -90.1995,
+    };
+    await this.renderMap();
+    await this.searchFor('70123', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }), viewport },
+      formatted_address: 'Harahan, LA 70123, USA',
+      types: ['postal_code'],
+    });
+
+    assert.deepEqual(this.map.fittedTo, viewport);
+    assert.dom('.nearby-card').doesNotExist();
+    assert.dom('[role="status"]').doesNotIncludeText('Add a street address');
+    assert.dom('.parish-card-intro').hasText('Harahan, LA 70123 is in');
+    assert.dom('.parish-card').includesText('Harahan');
+    assert.true(Boolean(this.link.slug));
   });
 
   test('a whole city lists the closest parishes and counts the rest', async function (assert) {
