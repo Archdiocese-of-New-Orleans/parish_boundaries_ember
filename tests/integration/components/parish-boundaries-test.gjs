@@ -131,7 +131,8 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     await settled();
 
     assert.dom('.parish-card h2').hasText('St. Clement of Rome Parish');
-    assert.dom('.parish-card-links').hasText('Parish information');
+    assert.dom('.parish-card-main').hasText('Mass times and parish details');
+    assert.dom('.parish-card-welcome').doesNotExist();
     assert.true(this.parishes.style(feature).fillOpacity > quiet.fillOpacity);
     assert.deepEqual(this.parishes.style(other), quiet);
     assert.deepEqual(this.deaneries.style(feature), quiet);
@@ -443,6 +444,42 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       );
   });
 
+  test('the card has no website link for a parish without one', async function (assert) {
+    const search = () =>
+      this.searchFor('7100 Jefferson Hwy', {
+        geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+        formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+        types: ['premise'],
+      });
+    const links = () =>
+      [...document.querySelectorAll('.parish-card-links a')].map(
+        (link) => link.textContent,
+      );
+
+    await this.renderMap();
+    await search();
+    assert.deepEqual(links(), ['Get directions']);
+  });
+
+  test('the card links to a parish website from the API', async function (assert) {
+    this.locations = LOCATIONS.map((location) =>
+      location.type === 'Parish'
+        ? { ...location, website: 'https://parish.example.org' }
+        : location,
+    );
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert
+      .dom('.parish-card-links a:last-child')
+      .hasText('Parish website')
+      .hasAttribute('href', 'https://parish.example.org');
+  });
+
   test('the card shows a photo of the church at the visitor’s location', async function (assert) {
     this.locations = WITH_CAMERAS;
     this.google.photo = { src: PIXEL, link: 'https://example.com/look' };
@@ -561,7 +598,8 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.locationRequests, 1);
     assert.deepEqual(this.map.center, { lat: 29.95, lng: -90.07 });
     assert.deepEqual(this.google.markers[0].position, this.map.center);
-    assert.dom('.parish-card-intro').hasText('You’re in');
+    assert.dom('.parish-card-intro').hasText('Your parish is');
+    assert.dom('.parish-card-welcome').hasText('You’re welcome here.');
   });
 
   test('it centers right away on a visitor who already allowed it', async function (assert) {
