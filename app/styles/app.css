@@ -570,6 +570,50 @@ button.notice-close {
   font-weight: bold;
 }
 
+.parish-card h3 {
+  margin: 14px 0 0;
+  font-size: 18px;
+}
+
+.nearby-list {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nearby-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.nearby-list button,
+.nearby-list a {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  font-weight: bold;
+  color: var(--navy);
+  text-align: left;
+  text-decoration: underline;
+  background: none;
+}
+
+.nearby-list button:hover,
+.nearby-list a:hover {
+  color: #000;
+}
+
+.nearby-distance {
+  flex: none;
+  font-weight: normal;
+  color: var(--text-soft);
+}
+
 /* On phones the card is a sheet over the bottom of the screen. */
 @media (max-width: 767px) {
   .parish-card {

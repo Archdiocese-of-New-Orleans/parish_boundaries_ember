@@ -38,6 +38,9 @@ export function setupFakeGoogleMaps(hooks) {
       setZoom(zoom) {
         this.zoom = zoom;
       }
+      panTo(position) {
+        this.pannedTo = position;
+      }
       panBy(x, y) {
         this.pannedBy = { x, y };
       }

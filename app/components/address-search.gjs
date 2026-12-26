@@ -183,7 +183,7 @@ export default class AddressSearch extends Component {
     const place = placePrediction.toPlace();
     try {
       await place.fetchFields({
-        fields: ['location', 'formattedAddress', 'types'],
+        fields: ['location', 'formattedAddress', 'types', 'viewport'],
       });
     } catch {
       this.args.onSearch(text);

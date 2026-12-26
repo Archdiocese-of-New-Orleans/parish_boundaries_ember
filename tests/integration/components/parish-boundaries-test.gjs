@@ -406,8 +406,10 @@ module('Integration | Component | parish-boundaries', function (hooks) {
       .dom('.parish-card-intro')
       .hasText('7887 Walmsley Ave, New Orleans, LA 70125 is in');
     assert.dom('.parish-card h2').hasText('St. Rita Parish');
-    // The only St. Rita church in this test is the one in Harahan.
-    assert.dom('.parish-card').doesNotIncludeText('Harahan');
+    // The only St. Rita church in this test is the one in Harahan, which is
+    // offered as a church nearby but not as this parish's own.
+    assert.dom('.parish-card-links').doesNotExist();
+    assert.dom('.nearby-list').includesText('St. Rita - Harahan');
   });
 
   test('the marker for an address stays behind the church pins', async function (assert) {
@@ -545,23 +547,89 @@ module('Integration | Component | parish-boundaries', function (hooks) {
     assert.strictEqual(this.map.pannedBy, undefined);
   });
 
-  test('it does not name a parish for a whole city or outside every boundary', async function (assert) {
+  test('a ZIP code lists the parishes in it, and one opens from the list', async function (assert) {
+    const viewport = { south: 30.42, west: -90.2, north: 30.55, east: -90.0 };
     await this.renderMap();
     await this.searchFor('70433', {
-      geometry: { location: latLng({ lat: 30.47, lng: -90.1 }) },
+      geometry: { location: latLng({ lat: 30.47, lng: -90.1 }), viewport },
       formatted_address: 'Covington, LA 70433, USA',
       types: ['postal_code'],
     });
-    assert.dom('.parish-card').doesNotExist();
-    assert.dom('[role="status"]').includesText('Add a street address');
 
+    assert.dom('.parish-card-intro').doesNotExist();
+    assert.dom('[role="status"]').includesText('Add a street address');
+    assert.deepEqual(this.map.fittedTo, viewport);
+    assert.dom('.nearby-card h2').hasText('Parishes in and around this area');
+    const names = [...document.querySelectorAll('.nearby-list button')].map(
+      (button) => button.textContent.trim(),
+    );
+    assert.true(names.length > 1, names.join(', '));
+    assert.true(names.length <= 8);
+
+    await click('.nearby-list button');
+    assert.dom('.nearby-card').doesNotExist();
+    assert.dom('.parish-card-intro').hasText('Selected parish');
+    assert.dom('.parish-card h2').hasText(names[0]);
+  });
+
+  test('a whole city lists the closest parishes and counts the rest', async function (assert) {
+    await this.renderMap();
+    await this.searchFor('New Orleans', {
+      geometry: {
+        location: latLng({ lat: 29.95, lng: -90.07 }),
+        viewport: { south: 29.87, west: -90.14, north: 30.2, east: -89.63 },
+      },
+      formatted_address: 'New Orleans, LA, USA',
+      types: ['locality'],
+    });
+
+    assert.dom('.nearby-list button').exists({ count: 8 });
+    assert.dom('.nearby-card').includesText('more. Add a street address');
+  });
+
+  test('outside every boundary it offers the nearest churches', async function (assert) {
+    await this.renderMap();
     await this.searchFor('the lake', {
       geometry: { location: latLng({ lat: 30.15, lng: -90.1 }) },
       formatted_address: 'Lake Pontchartrain, Louisiana, USA',
       types: ['establishment'],
     });
-    assert.dom('.parish-card').doesNotExist();
+
+    assert.dom('.parish-card-intro').doesNotExist();
     assert.dom('[role="status"]').includesText('isn’t inside a parish');
+    assert.dom('.nearby-card h2').hasText('Nearest churches');
+    assert.dom('.nearby-list li').exists({ count: 1 }, 'the only church');
+    assert.dom('.nearby-list li').includesText('St. Rita - Harahan');
+    assert.dom('.nearby-distance').hasText('15 mi');
+
+    await click('.nearby-list button');
+    assert.dom('.nearby-card').doesNotExist();
+    assert.dom('.parish-card h2').hasText('St. Rita Parish');
+    assert.deepEqual(this.map.pannedTo, { lat: 29.95, lng: -90.2 });
+  });
+
+  test('the card also offers the next closest churches', async function (assert) {
+    this.locations = [
+      ...LOCATIONS,
+      {
+        id: '9',
+        type: 'Parish',
+        name: 'Somewhere Else',
+        lat: 29.98,
+        lng: -90.15,
+      },
+    ];
+    await this.renderMap();
+    await this.searchFor('7100 Jefferson Hwy', {
+      geometry: { location: latLng({ lat: 29.95, lng: -90.2 }) },
+      formatted_address: '7100 Jefferson Hwy, Harahan, LA 70123, USA',
+      types: ['premise'],
+    });
+
+    assert.dom('.parish-card h3').hasText('Also nearby');
+    assert.dom('.nearby-list li').exists({ count: 1 }, 'not its own church');
+    assert.dom('.nearby-list li').includesText('Somewhere Else');
+    assert.dom('.nearby-distance').hasText('3.6 mi');
   });
 
   test('a failed address search explains what to do', async function (assert) {
