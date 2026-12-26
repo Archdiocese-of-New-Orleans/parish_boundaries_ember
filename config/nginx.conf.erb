@@ -45,6 +45,14 @@ http {
 
     root /app/dist; # path to your app
 
+<% if ENV['CANONICAL_HOST'] %>
+    # One address for the site. Every other name it answers to, such as the
+    # herokuapp.com one, forwards to it, so links shared earlier keep working.
+    if ($host != "<%= ENV['CANONICAL_HOST'] %>") {
+      return 301 https://<%= ENV['CANONICAL_HOST'] %>$request_uri;
+    }
+
+<% end %>
     # Force HTTPS at the Heroku edge.
     if ($http_x_forwarded_proto != "https") {
       return 301 https://$host$request_uri;
