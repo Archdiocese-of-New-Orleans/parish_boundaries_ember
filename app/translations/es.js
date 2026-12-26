@@ -4,6 +4,8 @@ export default {
   languageName: 'Español',
   title: 'Encuentre su parroquia católica | Arquidiócesis de Nueva Orleans',
   archdiocese: 'Arquidiócesis de Nueva Orleans',
+  startOver: 'Encuentre su parroquia: empezar de nuevo',
+  languages: 'Idioma',
   heading: 'Encuentre su parroquia',
   addressLabel: 'Dirección o lugar',
   addressPlaceholder: 'Dirección, ciudad o código postal',

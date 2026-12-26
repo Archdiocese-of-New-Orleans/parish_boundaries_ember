@@ -116,19 +116,47 @@ a:hover {
   justify-content: flex-end;
 }
 
+/* The language choices, as one pill with the language in use filled in. */
+.languages {
+  display: flex;
+  padding: 3px;
+  border: 1px solid #d5d9ea;
+  border-radius: 999px;
+  background-color: var(--navy-tint);
+}
+
 button.language {
   min-height: 0;
-  padding: 4px 0;
+  padding: 5px 14px;
   border: 0;
+  border-radius: 999px;
+  font-family: Montserrat, Helvetica, Arial, sans-serif;
+  font-size: 13px;
+  line-height: 1.4;
   color: var(--navy);
-  text-decoration: underline;
+  white-space: nowrap;
+  cursor: pointer;
   background: none;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+
+button.language:hover {
+  background-color: #dcdff0;
 }
 
 button.language[aria-current] {
-  font-weight: bold;
-  color: var(--text);
-  text-decoration: none;
+  color: #fff;
+  cursor: default;
+  background-color: var(--navy);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 25%);
+}
+
+/* The short form, for phones. */
+.language-code {
+  display: none;
+  text-transform: uppercase;
 }
 
 .site-nav a:hover {
@@ -229,9 +257,18 @@ button.language[aria-current] {
     justify-content: center;
   }
 
-  /* The language choices stay. */
-  .site-nav a {
+  .site-header:has(.languages) {
+    justify-content: space-between;
+  }
+
+  /* The language choices stay, in their short form. */
+  .site-nav a,
+  .language-name {
     display: none;
+  }
+
+  .language-code {
+    display: inline;
   }
 }
 
