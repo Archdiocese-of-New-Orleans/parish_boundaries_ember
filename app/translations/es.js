@@ -62,6 +62,8 @@ export default {
   streetView: 'Ver los alrededores en Street View',
   placesHere: '{count} lugares aquí',
   groupTitle: '{count} lugares. Haga clic para verlos.',
+  yourLocation: 'Su ubicación',
+  searchedPlace: 'El lugar que buscó',
   findingLocation: 'Buscando su ubicación…',
   visitorOutside:
     'No está dentro de los límites de ninguna parroquia de este mapa. Estas son las iglesias más cercanas.',

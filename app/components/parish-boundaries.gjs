@@ -19,6 +19,7 @@ import {
   nearestChurches,
 } from '../utils/nearby';
 import { boxAround, findBySlug, slugFor } from '../utils/parish-slug';
+import { pinFor, positionDot } from '../utils/pins';
 import {
   findBoundary,
   findChurch,
@@ -26,6 +27,9 @@ import {
   parishInfoUrl,
   schoolFinderUrl,
 } from '../utils/parish-finder';
+
+// In front of the other pins, which Google stacks by their place on the screen.
+const SELECTED_PIN_Z = 100000;
 
 // Results that are one spot. A city or ZIP code can cover several parishes.
 const EXACT_PLACES = [
@@ -336,6 +340,7 @@ export default class ParishBoundariesComponent extends Component {
   deansLoaded = null;
   features = [];
   pointed = null;
+  highlightedPin = null;
 
   @tracked isReady = false;
   @tracked statusMessage = null;
@@ -574,6 +579,7 @@ export default class ParishBoundariesComponent extends Component {
     this.shareNote = null;
     this.parishLink.show(slugFor(boundary));
     this.styleLayer(this.parishBoundariesLayer);
+    this.highlightPin();
     this.loadChurches.perform();
   }
 
@@ -584,6 +590,7 @@ export default class ParishBoundariesComponent extends Component {
     this.pointed = null;
     this.parishLink.show(null);
     this.styleLayer(this.parishBoundariesLayer);
+    this.highlightPin();
   }
 
   // Selects the parish at a position. Returns whether there is one.
@@ -682,10 +689,34 @@ export default class ParishBoundariesComponent extends Component {
         distance: 150,
       });
       this.churches = records.filter(({ type }) => type === 'Parish');
+      this.highlightPin();
     } catch {
       // The card is still useful without the address.
     }
   });
+
+  // Makes the selected parish's church the pin that stands out. It also stays
+  // out of the numbered groups, which would hide it behind a count.
+  highlightPin() {
+    const church = this.selected && this.church;
+    const pin = (church && this.markers.get(church.id)) ?? null;
+    const old = this.highlightedPin;
+    if (pin === old) return;
+
+    if (old) {
+      old.content.classList.remove('pin-selected');
+      old.zIndex = null;
+      old.map = null;
+      if (this.isParishesChecked) this.pinGroups.addMarkers([old]);
+    }
+    if (pin) {
+      pin.content.classList.add('pin-selected');
+      pin.zIndex = SELECTED_PIN_Z;
+      this.pinGroups.removeMarkers([pin]);
+      pin.map = this.isParishesChecked ? this.map : null;
+    }
+    this.highlightedPin = pin;
+  }
 
   get church() {
     return findChurch(this.selected.boundary, this.churches);
@@ -728,7 +759,8 @@ export default class ParishBoundariesComponent extends Component {
   createMarker(location) {
     const marker = new google.maps.marker.AdvancedMarkerElement({
       position: { lat: location.lat, lng: location.lng },
-      content: location.iconImg,
+      content: pinFor(location),
+      title: location.name,
     });
 
     marker.addListener('gmp-click', () => {
@@ -821,9 +853,13 @@ export default class ParishBoundariesComponent extends Component {
   updateMarkerVisibility(type, visible) {
     const markers = this.locations
       .filter((location) => location.type === type)
-      .map(({ id }) => this.markers.get(id));
+      .map(({ id }) => this.markers.get(id))
+      .filter((marker) => marker !== this.highlightedPin);
     if (visible) this.pinGroups.addMarkers(markers);
     else this.pinGroups.removeMarkers(markers);
+    if (type === 'Parish' && this.highlightedPin) {
+      this.highlightedPin.map = visible ? this.map : null;
+    }
   }
 
   // Never opens the browser's permission prompt: that waits until the visitor
@@ -852,7 +888,7 @@ export default class ParishBoundariesComponent extends Component {
         this.statusMessage = null;
         const position = { lat: coords.latitude, lng: coords.longitude };
         if (isNearby(position)) {
-          this.showPosition(position);
+          this.showPosition(position, t('yourLocation'));
           this.showParishAtVisitor(position);
         } else {
           this.notice = noticeFor('outside');
@@ -896,16 +932,23 @@ export default class ParishBoundariesComponent extends Component {
     this.notice = null;
   }
 
-  showPosition(position) {
+  showPosition(position, title) {
     this.map.setCenter(position);
     this.map.setZoom(14);
     if (this.currentPositionMarker) {
       this.currentPositionMarker.position = position;
+      this.currentPositionMarker.title = title;
     } else {
       this.currentPositionMarker = new google.maps.marker.AdvancedMarkerElement(
         // Behind the church pins, so they can still be clicked. Google gives
         // those a zIndex from their place on the screen, which can be negative.
-        { map: this.map, position, zIndex: -100000 },
+        {
+          map: this.map,
+          position,
+          title,
+          content: positionDot(),
+          zIndex: -100000,
+        },
       );
     }
   }
@@ -972,6 +1015,7 @@ export default class ParishBoundariesComponent extends Component {
         .filter((location) => this.markerShouldShow(location))
         .map(({ id }) => this.markers.get(id)),
     );
+    this.highlightPin();
     this.mapMessage = null;
   });
 
@@ -1011,7 +1055,7 @@ export default class ParishBoundariesComponent extends Component {
   @action
   showPlace(place) {
     this.notice = null;
-    this.showPosition(place.location);
+    this.showPosition(place.location, t('searchedPlace'));
     this.showParishForAddress(place);
   }
 

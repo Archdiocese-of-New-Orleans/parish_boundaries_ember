@@ -61,6 +61,8 @@ export default {
   streetView: 'Look around in Street View',
   placesHere: '{count} places here',
   groupTitle: '{count} places. Click to see them.',
+  yourLocation: 'Your location',
+  searchedPlace: 'The place you searched for',
   findingLocation: 'Finding your location…',
   visitorOutside:
     'You’re not inside a parish boundary on this map. These are the nearest churches.',
