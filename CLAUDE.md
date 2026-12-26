@@ -33,6 +33,10 @@ This is a **single-page Ember app (Vite + Embroider)** — all UI logic lives in
 
 **Boundary overlays:** A `boundaries` toggle switches between two `google.maps.Data` layers loaded as GeoJSON from the API's `/boundaries/parishes` and `/boundaries/deaneries` by `app/utils/load-shapes.js`. The shapes live in `parish_data` and are looked after in Parish Portal; the two files in `public/` are only a backup for when the API can't be reached. `locationId` in a shape's properties is its parish. Every shape has the same quiet style, set in `styleLayer`. Clicking a feature opens a `google.maps.InfoWindow`. A `_markerClicked` flag prevents the data layer click from firing when a marker is clicked.
 
+**Parish links:** a selected parish is in the web address as `/parish/<locationId>-<name>` (`parish-link` service, `app/utils/parish-slug.js`), so it can be linked to and shared. The number is what finds it. An address or a position never goes in the address. The map component sits in the application template, not a route, so it stays put while the address changes.
+
+**Nearby churches:** `app/utils/nearby.js` finds the churches nearest a position and the parishes that reach into a ZIP code or city.
+
 ## Environment Setup
 
 Requires a `.env` file in the project root:

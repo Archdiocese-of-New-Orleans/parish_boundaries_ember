@@ -591,9 +591,23 @@ button.notice-close {
   column-gap: 20px;
 }
 
-.parish-card-links a {
+.parish-card-links {
+  align-items: center;
+}
+
+.parish-card-links a,
+button.share {
+  min-height: 0;
   padding: 10px 0;
+  border: 0;
   font-weight: bold;
+  color: var(--navy);
+  text-decoration: underline;
+  background: none;
+}
+
+button.share:hover {
+  color: #000;
 }
 
 .parish-card h3 {

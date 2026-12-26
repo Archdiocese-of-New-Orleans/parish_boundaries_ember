@@ -1,4 +1,9 @@
+import pageTitle from 'ember-page-title/helpers/page-title';
+import ParishBoundaries from '../components/parish-boundaries.gjs';
+
 <template>
+  {{pageTitle "Find Your Catholic Parish | Archdiocese of New Orleans"}}
+
   <div class="page">
     <header class="site-header">
       <a href="https://nolacatholic.org/">
@@ -15,7 +20,9 @@
       </nav>
     </header>
     <main class="site-main">
-      {{outlet}}
+      {{! Here and not in a route, so the map stays put when the address changes
+          to /parish/… and back. }}
+      <ParishBoundaries />
     </main>
     <footer class="site-footer">
       <img alt="" src="/images/footer_logo.jpg" width="247" height="125" />
