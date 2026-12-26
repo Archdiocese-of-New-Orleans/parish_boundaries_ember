@@ -357,6 +357,33 @@ button.language[aria-current] {
   background-color: var(--navy-dark);
 }
 
+/* Google's popup keeps a row of its own for the close button, which leaves a
+   gap above the name. The button moves to the corner and the text starts
+   beside it. These are Google's class names; if they change, the gap comes back and
+   nothing else breaks. */
+.gm-style .gm-style-iw-c {
+  padding-top: 12px;
+}
+
+.gm-style .gm-style-iw-chr {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+}
+
+/* Keeps the first lines of any popup clear of the button. */
+.gm-style .gm-style-iw-d::before {
+  float: right;
+  width: 32px;
+  height: 28px;
+  content: "";
+}
+
+.gm-style .gm-style-iw-d h2 {
+  margin-top: 4px;
+}
+
 .pin-list {
   margin: 0;
   padding: 0;
