@@ -7,6 +7,7 @@ import { task, timeout } from 'ember-concurrency';
 import { modifier } from 'ember-modifier';
 import ENV from '../config/environment';
 import { t } from '../utils/language';
+import { escapeHtml, safeUrl } from '../utils/escape-html';
 import { fn } from '@ember/helper';
 import { on } from '@ember/modifier';
 import AddressSearch from './address-search';
@@ -804,8 +805,8 @@ export default class ParishBoundariesComponent extends Component {
         content.className = 'pin-details';
         content.innerHTML = `
           <h2>${nameLink(location)}</h2>
-          <p>${location.address}${location.address_2 ? '<br>' + location.address_2 : ''}<br>
-          <span>${location.city}, ${location.state} ${location.zip}</span></p>
+          <p>${escapeHtml(location.address)}${location.address_2 ? '<br>' + escapeHtml(location.address_2) : ''}<br>
+          <span>${escapeHtml(location.city)}, ${escapeHtml(location.state)} ${escapeHtml(location.zip)}</span></p>
           ${linksHtml(location)}
         `;
         this.addPhoto(content, location);
@@ -1165,7 +1166,7 @@ function createGroupMarker({ count, position }) {
 }
 
 function nameLink(location) {
-  return `<a href="${infoUrl(location)}" target="_blank" rel="noopener noreferrer">${location.name}</a>`;
+  return `<a href="${safeUrl(infoUrl(location))}" target="_blank" rel="noopener noreferrer">${escapeHtml(location.name)}</a>`;
 }
 
 function linksHtml(location) {
@@ -1181,6 +1182,7 @@ function linksHtml(location) {
       location.type === 'School' && schoolFinderUrl(location),
     ],
   ]
+    .map(([text, url]) => [escapeHtml(text), safeUrl(url || '')])
     .filter(([, url]) => url)
     .map(
       ([text, url]) =>
